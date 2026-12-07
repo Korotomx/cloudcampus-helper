@@ -1,0 +1,11 @@
+profile/
+runs/
+data/
+.env
+node_modules/
+fixtures/
+*.log
+config.json
+.git-feedback.json
+
+.npmrc

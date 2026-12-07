@@ -1,0 +1,16 @@
+{
+  "baseUrl": "https://your-moodle.example.edu",
+  "courseId": 12345,
+  "semester": "2026-autumn",
+  "geminiModel": "gemini-3.5-flash-lite",
+  "profileDir": "profile",
+  "fixturesDir": "fixtures",
+  "runsDir": "runs",
+  "headless": false,
+  "loginTimeoutMs": 600000,
+  "probeLoginTimeoutMs": 30000,
+  "probeWaitMs": 8000,
+  "activityDelayMs": 5000,
+  "activityRetries": 2,
+  "slowMoMs": 0
+}

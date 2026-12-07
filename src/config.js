@@ -1,0 +1,32 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+export function resolveConfig(raw, root = defaultRoot) {
+  if (!raw.baseUrl || typeof raw.baseUrl !== 'string') {
+    throw new Error('config.baseUrl is required');
+  }
+  const courseId = Number(raw.courseId);
+  if (!Number.isInteger(courseId) || courseId <= 0) {
+    throw new Error('config.courseId must be a positive integer');
+  }
+
+  const profileDir = path.resolve(root, raw.profileDir ?? 'profile');
+  return {
+    ...raw,
+    courseId,
+    rootDir: root,
+    profileDir,
+    storageStatePath: path.join(profileDir, 'storage-state.json'),
+    fixturesDir: path.resolve(root, raw.fixturesDir ?? 'fixtures'),
+    runsDir: path.resolve(root, raw.runsDir ?? 'runs'),
+    courseUrl: `${raw.baseUrl.replace(/\/+$/, '')}/course/view.php?id=${courseId}`,
+  };
+}
+
+export async function loadConfig(overrides = {}) {
+  const raw = JSON.parse(await readFile(path.join(defaultRoot, 'config.json'), 'utf8'));
+  return resolveConfig({ ...raw, ...overrides }, defaultRoot);
+}

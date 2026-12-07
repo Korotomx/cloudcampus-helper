@@ -1,0 +1,23 @@
+{
+  "name": "cloudcampus-helper",
+  "version": "0.1.0",
+  "description": "Local browser automation for extracting, answering, and filling Moodle/H5P coursework",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "login": "node src/cli.js login",
+    "probe": "node src/cli.js probe",
+    "smoke": "node src/cli.js probe",
+    "extract": "node src/cli.js extract",
+    "solve": "node src/cli.js solve",
+    "run": "node src/cli.js run",
+    "test": "node --test test"
+  },
+  "dependencies": {
+    "playwright": "1.65.2"
+  }
+}
