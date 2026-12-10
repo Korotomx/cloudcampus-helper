@@ -73,6 +73,17 @@ export async function runSection(page, config, flags = {}) {
   const activitiesById = new Map(
     (questionsPayload.activities ?? []).map((activity) => [activity.id, activity]),
   );
+  if (flags['include-empty']) {
+    for (const activity of questionsPayload.activities ?? []) {
+      if (Number(activity.questions ?? 0) === 0 && !plans.some((plan) => plan.activityId === activity.id)) {
+        plans.push({
+          activityId: activity.id,
+          activityTitle: activity.title,
+          questions: [],
+        });
+      }
+    }
+  }
   const selected = flags.activity
     ? plans.filter((plan) => plan.activityId === String(flags.activity))
     : plans;

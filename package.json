@@ -15,6 +15,9 @@
     "extract": "node src/cli.js extract",
     "solve": "node src/cli.js solve",
     "run": "node src/cli.js run",
+    "grade": "node src/cli.js grade",
+    "assign": "node src/cli.js assign",
+    "assign:submit": "node src/cli.js assign --submit",
     "test": "node --test test"
   },
   "dependencies": {

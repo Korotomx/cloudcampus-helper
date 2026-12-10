@@ -12,5 +12,6 @@
   "probeWaitMs": 8000,
   "activityDelayMs": 5000,
   "activityRetries": 2,
-  "slowMoMs": 0
+  "slowMoMs": 0,
+  "assignmentDelayMs": 12000
 }

@@ -12,6 +12,7 @@
 - 按周抓取 H5P 活动、题目和课文语境。
 - 有答案键时零模型调用；无答案键时主模型作答，Gemini 独立审查。
 - 在真实 H5P UI 里填写、Check、Finish、Submit Report。
+- 读取成绩册（grade report），找出未提交的 Moodle 作业（`mod/assign`），支持在线文本、文件上传或两者同时提交。
 - 每个活动保存填写前/后截图和 Markdown 报告。
 - 断点续跑：会话过期暂停，重新登录后只补未完成项。
 
@@ -69,8 +70,14 @@ npm run login
 | `npm run run -- --section 5` | 单节 dry-run |
 | `npm run run -- --all --only-incomplete --submit` | 全课程正式提交 |
 | `npm run run -- --section 5 --activity 668195 --submit` | 只提交一个活动 |
+| `npm run run -- --all --only-incomplete --include-empty --submit` | 连没有题目的 H5P（如 InteractiveBook）也打开并提交 |
+| `npm run grade` | 读取成绩册，列出未评分的作业和 H5P |
+| `npm run assign` | 作业 dry-run：填写/上传到表单、截图，不保存 |
+| `npm run assign:submit` | 正式提交所有未提交作业 |
+| `npm run assign -- --verify` | 只检查每个作业的提交状态，不填写、不提交 |
+| `npm run assign -- --id 666033 --submit --accept-statement` | 只提交一个作业，并接受提交声明 |
 
-通用参数：`--headless`、`--force`（重做已完成/已提交）、`--activity <id>`。
+通用参数：`--headless`、`--force`（重做已完成/已提交）、`--activity <id>`、`--id <cmid[,cmid]>`、`--include-empty`、`--accept-statement`。
 
 ## 推荐流程
 
@@ -108,6 +115,34 @@ fixtures/                   probe 抓取的调试快照（gitignore，可随时�
 ```
 
 报告包含：完成/跳过/未完成/失败、Check/Finish 得分、答案来源（答案键 / 主模型 / 缓存）、标红题、低置信简答、耗时。token 用量目前未逐条记录，报告里以调用来源计数代替。
+
+## 作业（mod/assign）
+
+成绩册里的 `mod/assign` 项目通常是 H5P 之外的另一个缺口。流程：
+
+```bash
+npm run grade                 # 看还有哪些作业是 "-"
+npm run assign                # dry-run：填写/上传、截图，不保存
+npm run assign:submit         # 正式提交（默认要求显式接受提交声明）
+```
+
+作业内容放在 `data/assignments/answers.json`，以课程模块 id 为键：
+
+```json
+{
+  "666033": {
+    "title": "Reflection (p. 27)",
+    "text": "Online text or the file content.",
+    "file": { "type": "docx", "name": "response.docx" }
+  }
+}
+```
+
+- `text`：在线文本内容；也会作为文件内容的正文。
+- `file.type`：`docx` 或 `png`；`layout` 可用 `mindmap`、`poster`、`edited-work`。
+- `docx` 用本机 LibreOffice 生成，`png` 用 `rsvg-convert` 生成；二者都要求本机已安装。
+- 有在线文本和文件两种提交方式时，会同时填写/上传。
+- Moodle 的 `submissionstatement`（“这是我的原创作业”）不会被静默勾选；必须加 `--accept-statement`，或先在 dry-run 里确认声明文本。
 
 ## 答案策略
 

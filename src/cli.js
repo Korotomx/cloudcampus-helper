@@ -5,6 +5,7 @@ import { runExtract, runExtractAll } from './extractRun.js';
 import { runProbe } from './probe.js';
 import { runAllSections, runSection } from './runRun.js';
 import { runSolve, runSolveAll } from './solveRun.js';
+import { printGradeGaps, runAssignments } from './assignRun.js';
 
 function parseFlags(argv) {
   const flags = {};
@@ -128,6 +129,42 @@ async function commandSolve(config, flags) {
   console.log(`[solve] output: ${result.dir}/answers.json`);
 }
 
+async function commandGrade(config) {
+  const { browser, context, page } = await openBrowserSession(config);
+
+  try {
+    await page.goto(config.courseUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    const ok = await waitForCourse(page, config, config.probeLoginTimeoutMs ?? 30000);
+    if (!ok) throw new Error(`course page not reached (current url: ${page.url()}); run \`npm run login\` first`);
+    return await printGradeGaps(page, config);
+  } finally {
+    await context.close();
+    await browser.close();
+  }
+}
+
+async function commandAssign(config, flags) {
+  const { browser, context, page } = await openBrowserSession(config);
+
+  try {
+    await page.goto(config.courseUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    const ok = await waitForCourse(page, config, config.probeLoginTimeoutMs ?? 30000);
+    if (!ok) throw new Error(`course page not reached (current url: ${page.url()}); run \`npm run login\` first`);
+
+    const result = await runAssignments(page, config, flags);
+    console.log(`[assign] counts: ${Object.entries(result.counts).map(([key, value]) => `${key}=${value}`).join(', ')}`);
+    console.log(`[assign] manifest: ${result.manifestPath}`);
+    console.log(`[assign] report: ${result.reportPath}`);
+    if (result.paused) {
+      console.log('[assign] paused: session expired; run `npm run login`, then rerun');
+      process.exitCode = 2;
+    }
+  } finally {
+    await context.close();
+    await browser.close();
+  }
+}
+
 async function commandRun(config, flags) {
   if (!flags.all && !flags.section) {
     throw new Error('usage: npm run run -- --section <number> | --all [--only-incomplete] [--submit]');
@@ -169,7 +206,7 @@ async function main() {
   const flags = parseFlags(rest);
 
   if (!command || command === 'help') {
-    console.log('usage: node src/cli.js <login|probe|extract|solve|run> [--course <id>] [--activity <index|url|id>] [--section <number|title>] [--dir <path>] [--all] [--only-incomplete] [--submit] [--force] [--headless]');
+    console.log('usage: node src/cli.js <login|probe|extract|solve|run|grade|assign> [--course <id>] [--activity <index|url|id>] [--section <number|title>] [--dir <path>] [--all] [--only-incomplete] [--submit] [--verify] [--force] [--headless] [--include-empty] [--id <cmid[,cmid]>] [--accept-statement]');
     return;
   }
 
@@ -183,6 +220,8 @@ async function main() {
   if (command === 'extract') return commandExtract(config, flags);
   if (command === 'solve') return commandSolve(config, flags);
   if (command === 'run') return commandRun(config, flags);
+  if (command === 'grade') return commandGrade(config);
+  if (command === 'assign') return commandAssign(config, flags);
   throw new Error(`unknown command: ${command}`);
 }
 
