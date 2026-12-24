@@ -15,11 +15,18 @@ async function pageLooksLoggedOut(page) {
 async function collectCourseLinks(page) {
   return page.evaluate(() => {
     const clean = (value) => (value ?? '').replace(/\s+/g, ' ').trim();
+    const scrub = (value) => clean(value)
+      .replace(/^Course is starred\s*/i, '')
+      .replace(/^Course name\s*/i, '')
+      .replace(/&amp;/gi, '&')
+      .replace(/&#0?39;|&apos;/gi, "'")
+      .replace(/&quot;/gi, '"')
+      .trim();
     return [...document.querySelectorAll('a[href*="/course/view.php"]')].map((anchor) => {
-      const title =
-        clean(anchor.querySelector('.coursename')?.textContent) ||
-        clean(anchor.closest('.course-info-container, .card, .coursebox')?.querySelector('h3, h4, .coursename')?.textContent) ||
-        clean(anchor.textContent);
+      const direct = scrub(anchor.textContent);
+      const card = anchor.closest('.course-info-container, .card, .coursebox');
+      const cardTitle = scrub(card?.querySelector('.coursename, h3, h4')?.textContent);
+      const title = direct && !/^course is starred/i.test(direct) ? direct : cardTitle || direct;
       return { href: anchor.href, title };
     });
   });
