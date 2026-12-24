@@ -22,11 +22,12 @@
 - 验收：`test/answer.test.js` 新增测试——模型连续两次给出非法答案时，第二轮不能命中缓存（调用次数为 2）；另加一个有效答案仍命中缓存的断言。`npm test` 全绿。
 - Done: 2026-12-24 — `src/answer.js` 改为 `if (!answer.flagged) cache?.set(question, answer)`，无效答案不写缓存，有效客观题与有效简答（只有 `flag` 不算 `flagged`）缓存行为不变；`test/answer.test.js` 新增 3 个用例：非法简答两轮调用次数 2、客观题重问后仍非法两轮调用次数 4、有效客观题二次命中缓存（调用次数 1）。`npm test` 55/55 全绿；覆盖率 answer.js 94.98% / all files 89.29%。文件：`src/answer.js`、`test/answer.test.js`、`AGENT_QUEUE.md`。
 
-### Q-003 [dev infra] [AFK] resolveConfig 输入校验补强
+### Q-003 [dev infra] [AFK] [x] resolveConfig 输入校验补强
 
 - 证据：`src/config.js:8-14` 只检查 `baseUrl` 是真值字符串、`courseId` 能转成正整数；`courseId: true`（`Number(true) === 1`）和 `baseUrl: "not a url"` 都会通过；`test/config.test.js` 只有一个 happy-path 测试。
 - 要求：`baseUrl` 必须是 `http://` 或 `https://` URL；`courseId` 拒绝布尔、小数、0、负数、非数字字符串；保留尾斜杠归一化与现有输出字段。
 - 验收：`test/config.test.js` 补齐上述拒绝用例和尾斜杠用例；`npm test` 全绿。
+- Done: 2026-12-24 — `src/config.js` 用 `new URL()` 校验 `baseUrl` 协议仅限 `http:`/`https:`；`courseId` 仅接受正整数 number 或纯数字字符串（`/^[1-9]\d*$/`），拒绝布尔、小数、0、负数、非数字/带小数点字符串与对象；尾斜杠归一化与输出字段不变。`test/config.test.js` 新增 4 个用例（尾斜杠+数字字符串、非法 baseUrl、非法 courseId、http 基础地址）。`npm test` 59/59 全绿；覆盖率 config.js 93.48% / all files 89.65%。文件：`src/config.js`、`test/config.test.js`、`AGENT_QUEUE.md`。
 
 ### Q-002 [bug] [AFK] [blocked by Q-001] 缓存命中且已有 review 结论时跳过 reviewer
 
