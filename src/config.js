@@ -26,6 +26,11 @@ export function resolveConfig(raw, root = defaultRoot) {
   if (!Number.isInteger(courseId) || courseId <= 0) {
     throw new Error('config.courseId must be a positive integer');
   }
+  if (raw.semester !== undefined) {
+    if (typeof raw.semester !== 'string' || !/^[A-Za-z0-9._-]+$/.test(raw.semester)) {
+      throw new Error('config.semester must be a simple directory name');
+    }
+  }
 
   const profileDir = path.resolve(root, raw.profileDir ?? 'profile');
   return {

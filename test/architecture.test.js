@@ -16,6 +16,7 @@ const DOMAIN = new Set([
   'choice.js',
   'config.js',
   'dashboardModel.js',
+  'dataMeta.js',
   'deepseek.js',
   'errors.js',
   'extract.js',

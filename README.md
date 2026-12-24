@@ -81,6 +81,8 @@ npm run login
 
 通用参数：`--headless`、`--force`（重做已完成/已提交）、`--activity <id>`、`--id <cmid[,cmid]>`、`--include-empty`、`--accept-statement`。
 
+多课程：用 `--course <id>` 临时切目标课程，并同时用 `--semester <name>` 给这门课单独的数据目录（例如 `2026-autumn-12821`），避免不同课程混在同一个 `data/<semester>/` 和 runs 目录；运行 extract / solve / run / assign 时会在 `data/<semester>/course.json` 记录 courseId，观察台据此切换课程数据。
+
 ## 观察台（只读）
 
 ```bash
@@ -192,7 +194,7 @@ npm run assign:submit         # 正式提交（默认要求显式接受提交声
 - 选择器集中在 `src/h5pDriver.js`；站点、课程、学期、间隔在 `config.json`。
 - 同一方案最多试 2 次；两次不过就停下来看日志，不连续换方案。
 - 模块依赖方向见 `docs/ARCHITECTURE.md`；`test/architecture.test.js` 会在 `npm test` 里检查边界。
-- 本地提交前跑 `npm test`（78 个测试）。
+- 本地提交前跑 `npm test`（80 个测试）。
 
 ## 安全与隐私
 

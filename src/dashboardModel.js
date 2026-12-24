@@ -16,6 +16,19 @@ export function parseCourseLinks(links = []) {
   return [...seen.values()];
 }
 
+export function findSemesterForCourse({
+  courseId,
+  metas = [],
+  defaultCourseId,
+  defaultSemester,
+}) {
+  const id = String(courseId);
+  const match = metas.find((meta) => String(meta?.courseId) === id && meta?.semester);
+  if (match) return match.semester;
+  if (id === String(defaultCourseId)) return defaultSemester ?? null;
+  return null;
+}
+
 function scoreText(result) {
   if (!result) return '';
   const text = [result.check?.text, result.fill?.finalText].filter(Boolean).join('\n');

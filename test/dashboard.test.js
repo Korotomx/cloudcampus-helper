@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildAssignmentTasks,
   buildCourseOverview,
+  findSemesterForCourse,
   parseCourseLinks,
   summarizeActivityTask,
   summarizeTasks,
@@ -189,4 +190,28 @@ test('activity events are normalized and malformed log lines are ignored', () =>
   const parsed = parseActivityLines(`${JSON.stringify(event)}\nnot-json\n\n`);
   assert.equal(parsed.length, 1);
   assert.equal(parsed[0].message, 'hi');
+});
+
+test('findSemesterForCourse prefers metadata and falls back to config default', () => {
+  const metas = [
+    { courseId: 12821, semester: '2026-autumn-12821' },
+    { courseId: '12519', semester: '2026-autumn-old' },
+  ];
+
+  assert.equal(
+    findSemesterForCourse({ courseId: '12821', metas, defaultCourseId: 12519, defaultSemester: '2026-autumn' }),
+    '2026-autumn-12821',
+  );
+  assert.equal(
+    findSemesterForCourse({ courseId: '12519', metas, defaultCourseId: 12519, defaultSemester: '2026-autumn' }),
+    '2026-autumn-old',
+  );
+  assert.equal(
+    findSemesterForCourse({ courseId: '12519', metas: [], defaultCourseId: 12519, defaultSemester: '2026-autumn' }),
+    '2026-autumn',
+  );
+  assert.equal(
+    findSemesterForCourse({ courseId: '99999', metas: [], defaultCourseId: 12519, defaultSemester: '2026-autumn' }),
+    null,
+  );
 });

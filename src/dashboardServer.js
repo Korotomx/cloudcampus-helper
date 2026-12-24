@@ -4,8 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openBrowserSession } from './browser.js';
 import { fetchEnrolledCourses } from './courseDiscovery.js';
-import { buildCourseOverview } from './dashboardModel.js';
+import { buildCourseOverview, findSemesterForCourse } from './dashboardModel.js';
 import { activityLogPath, parseActivityLines } from './activityLog.js';
+import { readCourseMeta } from './dataMeta.js';
 import { SessionExpiredError } from './errors.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -19,8 +20,8 @@ async function readJson(filePath, fallback = null) {
   }
 }
 
-async function loadLocalData(config) {
-  const semester = config.semester ?? 'unknown-semester';
+async function loadLocalData(config, semesterOverride = null) {
+  const semester = semesterOverride ?? config.semester ?? 'unknown-semester';
   const dataDir = path.join(config.rootDir, 'data', semester);
   const runsDir = path.join(config.runsDir, semester);
   const entries = await fs.readdir(dataDir, { withFileTypes: true }).catch(() => []);
@@ -66,6 +67,17 @@ async function loadLocalData(config) {
     assignment: { gradebookItems, resultsByCmid },
     assignmentAnswers,
   };
+}
+
+async function loadCourseMetas(config) {
+  const dataRoot = path.join(config.rootDir, 'data');
+  const entries = await fs.readdir(dataRoot, { withFileTypes: true }).catch(() => []);
+  const metas = [];
+  for (const entry of entries.filter((item) => item.isDirectory())) {
+    const meta = readCourseMeta(path.join(dataRoot, entry.name));
+    if (meta?.courseId) metas.push({ ...meta, semester: meta.semester ?? entry.name });
+  }
+  return metas;
 }
 
 async function fetchLocalCourse(config) {
@@ -148,22 +160,29 @@ export function createDashboardHandlers(config) {
     if (coursesCache?.courses) {
       course = coursesCache.courses.find((entry) => String(entry.id) === String(requested)) ?? course;
     }
-    if (String(requested) !== String(config.courseId)) {
+    const metas = await loadCourseMetas(config);
+    const semester = findSemesterForCourse({
+      courseId: requested,
+      metas,
+      defaultCourseId: config.courseId,
+      defaultSemester: config.semester,
+    });
+    if (!semester) {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({
         course: { ...course, id: String(requested) },
         supported: false,
-        message: '本地还没有该课程数据；先在终端运行 extract / solve / run 生成数据。',
-        summary: { total: 0, completed: 0, failed: 0, pending: 0, dryRun: 0, incomplete: 0, progressPercent: 0 },
+        message: '本地还没有该课程数据；先用该课程运行 extract / solve / run 生成数据。',
+        summary: { total: 0, completed: 0, submitted: 0, failed: 0, pending: 0, dryRun: 0, incomplete: 0, progressPercent: 0 },
         sections: [],
         tasks: [],
         updatedAt: new Date().toISOString(),
       }));
       return;
     }
-    const local = await loadLocalData(config);
+    const local = await loadLocalData(config, semester);
     const overview = buildCourseOverview({
-      course,
+      course: { ...course, id: String(requested) },
       semester: local.semester,
       sections: local.sections,
       assignment: local.assignment,
