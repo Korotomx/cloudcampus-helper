@@ -17,9 +17,20 @@ async function readJson(filePath, fallback = null) {
 }
 
 export async function loadAssignmentAnswers(config) {
-  const filePath = path.join(config.rootDir, 'data', 'assignments', 'answers.json');
-  const answers = await readJson(filePath, {});
-  return { filePath, answers };
+  const scopedPath = path.join(
+    config.rootDir,
+    'data',
+    config.semester ?? 'unknown-semester',
+    'assignments',
+    'answers.json',
+  );
+  try {
+    return { filePath: scopedPath, answers: JSON.parse(await fs.readFile(scopedPath, 'utf8')) };
+  } catch {
+    const legacyPath = path.join(config.rootDir, 'data', 'assignments', 'answers.json');
+    const answers = await readJson(legacyPath, {});
+    return { filePath: legacyPath, answers };
+  }
 }
 
 export function buildAssignmentPlan(gradeItems, answers) {

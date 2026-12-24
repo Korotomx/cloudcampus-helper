@@ -170,7 +170,11 @@ function renderOverview() {
   els.taskCount.textContent = `${summary.completed ?? 0}/${summary.total ?? 0} 完成`;
 
   if (tasks.length === 0) {
-    els.taskList.appendChild(el('div', 'empty', overview.message || '还没有任务数据；点击上方「抓取」开始。'));
+    const emptyText =
+      overview.supported === false
+        ? overview.message || '该课程还没有本地数据'
+        : '这门课没有 H5P 题目；如果有作业（mod/assign），点上方「检查状态」读取成绩册。';
+    els.taskList.appendChild(el('div', 'empty', emptyText));
     return;
   }
 
