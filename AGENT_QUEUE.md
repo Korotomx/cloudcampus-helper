@@ -1,0 +1,45 @@
+# Agent Queue
+
+给无人在场（AFK）代理的任务队列。每条任务是一个可独立验证的垂直切片；`blocked by` 未完成的不能领。
+
+## 代理规则
+
+- 每轮只领 **一个** 任务。
+- 选择顺序：`critical bug` > `dev infra` > `tracer bullet` > `polish/quick win` > `refactor`。
+- 只领 `AFK`；跳过 `HITL`、已完成、以及 `blocked by` 尚在阻塞的任务。
+- 先读 `README.md` 与 `docs/DESIGN.md`；只改 `src/`、`test/`、`docs/`、`README.md`。
+- 不碰 `profile/`、`data/`、`runs/`、`.env`、密钥；不 `git push`。
+- 必须 `npm test` 全绿；用 `node --test --experimental-test-coverage test` 检查覆盖率变化。
+- 完成后：`git add` 只加本次改动并 `git commit`；把对应任务勾成 `[x]`，在任务下追加一行 `Done:`（改了什么、决策、测试输出、文件列表）。
+- 没有可做的 AFK 任务时，输出 `<promise>NO MORE TASKS</promise>`。
+
+## 队列
+
+### Q-001 [critical bug] [AFK] 校验失败的答案不应写入 AnswerCache
+
+- 证据：`src/answer.js:234` 无条件 `cache?.set(question, answer)`；`src/answer.js:214/223` 刚标记 `answer.flagged = true`（`invalid-answer`）的答案也会被缓存，下一轮 `buildAnswers` 直接复用错误答案，不再调用模型。
+- 要求：只缓存未 `flagged` 的答案；有效答案（含有效简答）的缓存行为不变。
+- 验收：`test/answer.test.js` 新增测试——模型连续两次给出非法答案时，第二轮不能命中缓存（调用次数为 2）；另加一个有效答案仍命中缓存的断言。`npm test` 全绿。
+
+### Q-003 [dev infra] [AFK] resolveConfig 输入校验补强
+
+- 证据：`src/config.js:8-14` 只检查 `baseUrl` 是真值字符串、`courseId` 能转成正整数；`courseId: true`（`Number(true) === 1`）和 `baseUrl: "not a url"` 都会通过；`test/config.test.js` 只有一个 happy-path 测试。
+- 要求：`baseUrl` 必须是 `http://` 或 `https://` URL；`courseId` 拒绝布尔、小数、0、负数、非数字字符串；保留尾斜杠归一化与现有输出字段。
+- 验收：`test/config.test.js` 补齐上述拒绝用例和尾斜杠用例；`npm test` 全绿。
+
+### Q-002 [bug] [AFK] [blocked by Q-001] 缓存命中且已有 review 结论时跳过 reviewer
+
+- 证据：`src/solveRun.js:76` 把所有答案（含 `cached: true`）交给 `reviewAnswers`；`src/review.js:74` 只跳过 answer-key 与简答，缓存命中的客观题会再次调用 Gemini，重复消耗额度。
+- 要求：若答案 `cached` 且已有 `review`（如 `agreed` / `reconciled` / `divergent`），直接复用、不调用 `reviewer`；没有 `review` 的旧缓存照常审查并补写结论；未缓存答案行为不变。
+- 验收：`test/review.test.js` 新增：带 `review` 的缓存答案 `reviewerCalls === 0`；无 `review` 的缓存答案 `reviewerCalls === 1`；`npm test` 全绿。
+
+### Q-004 [polish] [AFK] README 测试数量与现状一致
+
+- 证据：`README.md:180` 写「42 个测试」，当前 `npm test` 实际 52 个。
+- 要求：改为与 `npm test` 输出一致的数量；不要动其它测试/功能段落。
+- 验收：`npm test` 全绿；`grep -n "个测试" README.md` 数字等于测试数。
+
+### Q-005 [tracer bullet] [HITL] 是否为模型调用记录 token usage
+
+- 背景：README 明确「token 用量目前未逐条记录，报告里以调用来源计数代替」。
+- 需要人决定：是否值得在 `answers.json` / 报告里加 usage 字段、DeepSeek/Gemini 响应格式与展示方式；代理不得自行领这条。
