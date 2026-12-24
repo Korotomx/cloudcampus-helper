@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildAssignmentTasks,
   buildCourseOverview,
+  findSemesterForCourse,
   parseCourseLinks,
   summarizeActivityTask,
   summarizeTasks,
@@ -57,6 +58,8 @@ test('summarizeActivityTask combines questions, answers, and latest run status',
   assert.equal(task.answered, 2);
   assert.equal(task.divergent, 1);
   assert.equal(task.score, 'You got 2 out of 2 points');
+  assert.equal(task.progressPercent, 100);
+  assert.equal(task.progressLabel, '已作答 2/2');
   assert.equal(task.lastRun, '2026-12-24T00:00:00.000Z');
 });
 
@@ -101,9 +104,11 @@ test('buildAssignmentTasks maps submission results and missing content', () => {
   assert.equal(tasks.length, 2);
   assert.equal(tasks[0].status, 'submitted');
   assert.equal(tasks[0].hasContent, true);
+  assert.equal(tasks[0].progressPercent, 100);
   assert.equal(tasks[1].status, 'failed');
   assert.equal(tasks[1].note, 'no internet');
   assert.equal(tasks[1].hasContent, false);
+  assert.equal(tasks[1].progressPercent, 0);
 });
 
 test('buildAssignmentTasks distinguishes graded from submitted-ungraded', () => {
@@ -189,4 +194,28 @@ test('activity events are normalized and malformed log lines are ignored', () =>
   const parsed = parseActivityLines(`${JSON.stringify(event)}\nnot-json\n\n`);
   assert.equal(parsed.length, 1);
   assert.equal(parsed[0].message, 'hi');
+});
+
+test('findSemesterForCourse prefers metadata and falls back to config default', () => {
+  const metas = [
+    { courseId: 12821, semester: '2026-autumn-12821' },
+    { courseId: '12519', semester: '2026-autumn-old' },
+  ];
+
+  assert.equal(
+    findSemesterForCourse({ courseId: '12821', metas, defaultCourseId: 12519, defaultSemester: '2026-autumn' }),
+    '2026-autumn-12821',
+  );
+  assert.equal(
+    findSemesterForCourse({ courseId: '12519', metas, defaultCourseId: 12519, defaultSemester: '2026-autumn' }),
+    '2026-autumn-old',
+  );
+  assert.equal(
+    findSemesterForCourse({ courseId: '12519', metas: [], defaultCourseId: 12519, defaultSemester: '2026-autumn' }),
+    '2026-autumn',
+  );
+  assert.equal(
+    findSemesterForCourse({ courseId: '99999', metas: [], defaultCourseId: 12519, defaultSemester: '2026-autumn' }),
+    null,
+  );
 });

@@ -64,3 +64,14 @@ test('resolveConfig accepts http baseUrl and numeric string courseId', () => {
   assert.equal(config.courseId, 7);
   assert.equal(config.courseUrl, 'http://example.test/moodle/course/view.php?id=7');
 });
+
+test('resolveConfig rejects unsafe semester names', () => {
+  for (const semester of ['../escape', 'a/b', '', 42, null]) {
+    assert.throws(
+      () => resolveConfig({ baseUrl: 'https://example.test', courseId: 1, semester }, '/repo'),
+      /config\.semester must be a simple directory name/,
+    );
+  }
+  const config = resolveConfig({ baseUrl: 'https://example.test', courseId: 1, semester: '2026-autumn-12821' }, '/repo');
+  assert.equal(config.semester, '2026-autumn-12821');
+});

@@ -10,44 +10,151 @@
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <span class="pulse"></span>
-        <span>Cloudcampus Helper</span>
-        <span class="sub">观察台</span>
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 7.5 12 3l8 4.5-8 4.5-8-4.5Z"/>
+            <path d="m4 12 8 4.5 8-4.5"/>
+            <path d="m4 16.5 8 4.5 8-4.5"/>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <span class="brand-name">Cloudcampus Helper</span>
+          <span class="brand-sub">课程作业观察台 · 本地只读 / 受控执行</span>
+        </div>
       </div>
       <div class="controls">
-        <label class="select-label">课程
+        <label class="select-label">
+          <span>课程</span>
           <select id="course-select" aria-label="选择课程"></select>
         </label>
-        <button id="refresh" type="button">刷新</button>
+        <button id="refresh" type="button" class="ghost">刷新</button>
         <span id="live-status" class="live">连接中…</span>
       </div>
     </header>
 
     <div id="course-note" class="note hidden"></div>
 
-    <section class="stats" aria-label="进度概览">
-      <div class="stat"><strong id="stat-total">0</strong><small>任务总数</small></div>
-      <div class="stat good"><strong id="stat-completed">0</strong><small>已完成</small></div>
-      <div class="stat warn"><strong id="stat-pending">0</strong><small>待完成</small></div>
-      <div class="stat bad"><strong id="stat-failed">0</strong><small>失败</small></div>
-      <div class="progress-card">
-        <div class="progress-label"><span>完成进度</span><span id="progress-text">0%</span></div>
-        <div class="bar"><div id="progress-bar" class="fill"></div></div>
-        <div id="pending-review" class="updated"></div>
-        <div id="updated-at" class="updated"></div>
+    <section class="hero" aria-label="课程概览">
+      <div class="hero-top">
+        <div class="hero-title-wrap">
+          <div class="eyebrow">当前课程</div>
+          <h1 id="course-title">—</h1>
+          <div id="course-subtitle" class="hero-sub"></div>
+        </div>
+        <div class="hero-progress-block">
+          <div class="progress-label"><span>总完成进度</span><strong id="progress-text">0%</strong></div>
+          <div class="bar big"><div id="progress-bar" class="fill"></div></div>
+          <div class="hero-progress-notes">
+            <span id="pending-review"></span>
+            <span id="updated-at"></span>
+          </div>
+        </div>
+      </div>
+      <div class="stats" aria-label="进度概览">
+        <div class="stat"><span class="stat-label">任务总数</span><strong id="stat-total">0</strong></div>
+        <div class="stat good"><span class="stat-label">已完成</span><strong id="stat-completed">0</strong></div>
+        <div class="stat warn"><span class="stat-label">待完成</span><strong id="stat-pending">0</strong></div>
+        <div class="stat bad"><span class="stat-label">失败</span><strong id="stat-failed">0</strong></div>
+      </div>
+    </section>
+
+    <section class="panel actions-panel" aria-label="操作引导">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">操作引导</div>
+          <div class="panel-desc">按步骤完成流程；进度和结果会实时显示在右侧。</div>
+        </div>
+        <span id="job-state" class="job-state-pill">未运行任务</span>
+      </div>
+      <div class="steps">
+        <div class="step-card">
+          <div class="step-head"><span class="step-num">1</span><span class="step-title">登录 Moodle</span></div>
+          <p class="step-desc">打开浏览器完成登录，之后的操作会自动复用这次会话。</p>
+          <button type="button" data-action="login">登录 / 刷新会话</button>
+        </div>
+        <div class="step-card">
+          <div class="step-head"><span class="step-num">2</span><span class="step-title">抓取课程</span></div>
+          <p class="step-desc">读取当前课程的 H5P 活动与题目。</p>
+          <button type="button" data-action="extract">抓取 H5P 内容</button>
+        </div>
+        <div class="step-card">
+          <div class="step-head"><span class="step-num">3</span><span class="step-title">生成答案</span></div>
+          <p class="step-desc">为题目生成答案并核对（有答案键时直接使用）。</p>
+          <button type="button" data-action="solve">生成答案</button>
+        </div>
+        <div class="step-card">
+          <div class="step-head"><span class="step-num">4</span><span class="step-title">预览填写</span></div>
+          <p class="step-desc">在真实页面中填写并截图，不提交；先确认效果。</p>
+          <button type="button" data-action="run-dry">预览（不提交）</button>
+        </div>
+        <div class="step-card danger-card">
+          <div class="step-head"><span class="step-num">5</span><span class="step-title">提交 H5P</span></div>
+          <p class="step-desc">确认无误后正式提交当前课程未完成的 H5P 活动。</p>
+          <button type="button" class="danger" data-action="run-submit">提交 H5P</button>
+        </div>
+        <div class="step-card assign-card">
+          <div class="step-head"><span class="step-num">6</span><span class="step-title">作业</span></div>
+          <p class="step-desc">检查提交状态、预览后再提交。</p>
+          <div class="step-buttons">
+            <button type="button" data-action="assign-verify">检查状态</button>
+            <button type="button" data-action="assign-dry">预览</button>
+            <button type="button" class="danger" data-action="assign-submit">提交作业</button>
+          </div>
+        </div>
+      </div>
+      <div id="job-bar" class="job-bar hidden">
+        <div class="job-info">
+          <span class="job-dot"></span>
+          <span id="job-label"></span>
+          <span id="job-detail" class="muted"></span>
+        </div>
+        <button id="job-cancel" type="button" class="ghost">停止</button>
       </div>
     </section>
 
     <main class="layout">
       <section class="panel tasks-panel">
-        <div class="panel-head"><span>任务清单</span><span id="task-count" class="muted"></span></div>
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">任务清单 <span id="task-count" class="muted"></span></div>
+          </div>
+          <div class="legend">
+            <span class="legend-item"><i class="dot completed"></i>已完成</span>
+            <span class="legend-item"><i class="dot submitted"></i>已提交待批改</span>
+            <span class="legend-item"><i class="dot pending"></i>待处理</span>
+            <span class="legend-item"><i class="dot failed"></i>失败</span>
+          </div>
+        </div>
         <div id="task-list" class="task-list"></div>
       </section>
       <aside class="panel activity-panel">
-        <div class="panel-head"><span>实时动态</span><span id="event-count" class="muted"></span></div>
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">实时动态 <span id="event-count" class="muted"></span></div>
+          </div>
+        </div>
+        <div class="activity-filters" role="group" aria-label="动态筛选">
+          <button type="button" class="filter-chip active" data-filter="all">全部</button>
+          <button type="button" class="filter-chip" data-filter="job">任务</button>
+          <button type="button" class="filter-chip" data-filter="model">模型</button>
+          <button type="button" class="filter-chip" data-filter="task">流程</button>
+        </div>
         <div id="activity-list" class="activity-list" aria-live="polite"></div>
       </aside>
     </main>
+  </div>
+
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 id="modal-title">确认提交</h3>
+      <p id="modal-detail"></p>
+      <label class="check-row"><input type="checkbox" id="modal-confirm-check"> 我确认对当前课程执行提交</label>
+      <label class="check-row hidden" id="statement-row"><input type="checkbox" id="modal-statement-check"> 我已阅读并接受提交声明（submission statement）</label>
+      <div class="modal-actions">
+        <button id="modal-cancel" type="button" class="ghost">取消</button>
+        <button id="modal-ok" type="button" class="danger" disabled>确认提交</button>
+      </div>
+    </div>
   </div>
   <script src="/app.js"></script>
 </body>

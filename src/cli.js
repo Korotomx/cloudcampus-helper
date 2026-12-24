@@ -8,6 +8,7 @@ import { runSolve, runSolveAll } from './solveRun.js';
 import { printGradeGaps, runAssignments } from './assignRun.js';
 import { activityLogPath, configureActivityLog } from './activityLog.js';
 import { startDashboard } from './dashboardServer.js';
+import { writeCourseMeta } from './dataMeta.js';
 
 function parseFlags(argv) {
   const flags = {};
@@ -216,15 +217,17 @@ async function main() {
   const flags = parseFlags(rest);
 
   if (!command || command === 'help') {
-    console.log('usage: node src/cli.js <login|probe|extract|solve|run|grade|assign|dashboard> [--course <id>] [--activity <index|url|id>] [--section <number|title>] [--dir <path>] [--all] [--only-incomplete] [--submit] [--verify] [--force] [--headless] [--include-empty] [--id <cmid[,cmid]>] [--accept-statement] [--json] [--port <port>]');
+    console.log('usage: node src/cli.js <login|probe|extract|solve|run|grade|assign|dashboard> [--course <id>] [--semester <name>] [--activity <index|url|id>] [--section <number|title>] [--dir <path>] [--all] [--only-incomplete] [--submit] [--verify] [--force] [--headless] [--include-empty] [--id <cmid[,cmid]>] [--accept-statement] [--json] [--port <port>]');
     return;
   }
 
   const config = await loadConfig({
     ...(flags.course ? { courseId: Number(flags.course) } : {}),
+    ...(flags.semester ? { semester: String(flags.semester) } : {}),
     ...(flags.headless ? { headless: true } : {}),
   });
   configureActivityLog(activityLogPath(config));
+  if (['extract', 'solve', 'run', 'assign'].includes(command)) writeCourseMeta(config);
 
   if (command === 'login') return commandLogin(config);
   if (command === 'probe') return commandProbe(config, flags);

@@ -4,8 +4,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openBrowserSession } from './browser.js';
 import { fetchEnrolledCourses } from './courseDiscovery.js';
-import { buildCourseOverview } from './dashboardModel.js';
+import { buildCourseOverview, findSemesterForCourse } from './dashboardModel.js';
 import { activityLogPath, parseActivityLines } from './activityLog.js';
+import { readCourseMeta } from './dataMeta.js';
+import { createJobManager } from './jobRunner.js';
 import { SessionExpiredError } from './errors.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -19,8 +21,8 @@ async function readJson(filePath, fallback = null) {
   }
 }
 
-async function loadLocalData(config) {
-  const semester = config.semester ?? 'unknown-semester';
+async function loadLocalData(config, semesterOverride = null) {
+  const semester = semesterOverride ?? config.semester ?? 'unknown-semester';
   const dataDir = path.join(config.rootDir, 'data', semester);
   const runsDir = path.join(config.runsDir, semester);
   const entries = await fs.readdir(dataDir, { withFileTypes: true }).catch(() => []);
@@ -68,6 +70,17 @@ async function loadLocalData(config) {
   };
 }
 
+async function loadCourseMetas(config) {
+  const dataRoot = path.join(config.rootDir, 'data');
+  const entries = await fs.readdir(dataRoot, { withFileTypes: true }).catch(() => []);
+  const metas = [];
+  for (const entry of entries.filter((item) => item.isDirectory())) {
+    const meta = readCourseMeta(path.join(dataRoot, entry.name));
+    if (meta?.courseId) metas.push({ ...meta, semester: meta.semester ?? entry.name });
+  }
+  return metas;
+}
+
 async function fetchLocalCourse(config) {
   try {
     const { browser, context, page } = await openBrowserSession({ ...config, headless: true });
@@ -93,10 +106,30 @@ async function fetchLocalCourse(config) {
   };
 }
 
+async function readJsonBody(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 1024 * 1024) throw new Error('request body too large');
+    chunks.push(chunk);
+  }
+  const text = Buffer.concat(chunks).toString('utf8').trim();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    const error = new Error('请求体不是合法 JSON');
+    error.statusCode = 400;
+    throw error;
+  }
+}
+
 export function createDashboardHandlers(config) {
   let coursesCache = null;
   let coursesCacheAt = 0;
   let localCourseCache = null;
+  const jobs = createJobManager(config);
 
   async function getLocalCourse() {
     if (!localCourseCache) localCourseCache = await fetchLocalCourse(config);
@@ -110,7 +143,11 @@ export function createDashboardHandlers(config) {
       try {
         const fetched = await fetchEnrolledCourses(page, config);
         if (fetched.length > 0) {
-          coursesCache = { courses: fetched, source: 'moodle' };
+          const courses = fetched.map((course) => ({
+            ...course,
+            current: String(course.id) === String(config.courseId),
+          }));
+          coursesCache = { courses, source: 'moodle', defaultCourseId: String(config.courseId) };
           coursesCacheAt = Date.now();
           return coursesCache;
         }
@@ -121,8 +158,9 @@ export function createDashboardHandlers(config) {
     } catch (error) {
       const needsLogin = error instanceof SessionExpiredError;
       coursesCache = {
-        courses: [await getLocalCourse()],
+        courses: [{ ...(await getLocalCourse()), current: true }],
         source: 'local',
+        defaultCourseId: String(config.courseId),
         needsLogin,
         error: needsLogin
           ? '登录态已过期：先运行 `npm run login` 再点刷新'
@@ -131,7 +169,7 @@ export function createDashboardHandlers(config) {
       coursesCacheAt = Date.now();
       return coursesCache;
     }
-    coursesCache = { courses: [await getLocalCourse()], source: 'local', needsLogin: true, error: '登录态已过期：先运行 `npm run login` 再点刷新' };
+    coursesCache = { courses: [{ ...(await getLocalCourse()), current: true }], source: 'local', defaultCourseId: String(config.courseId), needsLogin: true, error: '登录态已过期：先运行 `npm run login` 再点刷新' };
     coursesCacheAt = Date.now();
     return coursesCache;
   }
@@ -148,22 +186,29 @@ export function createDashboardHandlers(config) {
     if (coursesCache?.courses) {
       course = coursesCache.courses.find((entry) => String(entry.id) === String(requested)) ?? course;
     }
-    if (String(requested) !== String(config.courseId)) {
+    const metas = await loadCourseMetas(config);
+    const semester = findSemesterForCourse({
+      courseId: requested,
+      metas,
+      defaultCourseId: config.courseId,
+      defaultSemester: config.semester,
+    });
+    if (!semester) {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({
         course: { ...course, id: String(requested) },
         supported: false,
-        message: '本地还没有该课程数据；先在终端运行 extract / solve / run 生成数据。',
-        summary: { total: 0, completed: 0, failed: 0, pending: 0, dryRun: 0, incomplete: 0, progressPercent: 0 },
+        message: '本地还没有该课程数据；先用该课程运行 extract / solve / run 生成数据。',
+        summary: { total: 0, completed: 0, submitted: 0, failed: 0, pending: 0, dryRun: 0, incomplete: 0, progressPercent: 0 },
         sections: [],
         tasks: [],
         updatedAt: new Date().toISOString(),
       }));
       return;
     }
-    const local = await loadLocalData(config);
+    const local = await loadLocalData(config, semester);
     const overview = buildCourseOverview({
-      course,
+      course: { ...course, id: String(requested) },
       semester: local.semester,
       sections: local.sections,
       assignment: local.assignment,
@@ -208,7 +253,33 @@ export function createDashboardHandlers(config) {
     });
   }
 
-  return { loadCourses, handleApiCourses, handleApiOverview, handleApiEvents };
+  async function handleApiJobStart(req, res) {
+    const body = await readJsonBody(req);
+    const job = jobs.start(body);
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ job, ...jobs.getState() }));
+  }
+
+  function handleApiJobState(res) {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(jobs.getState()));
+  }
+
+  function handleApiJobCancel(res) {
+    jobs.cancel();
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(jobs.getState()));
+  }
+
+  return {
+    loadCourses,
+    handleApiCourses,
+    handleApiOverview,
+    handleApiEvents,
+    handleApiJobStart,
+    handleApiJobState,
+    handleApiJobCancel,
+  };
 }
 
 async function serveStatic(res, filePath, contentType) {
@@ -227,21 +298,26 @@ export function startDashboard(config, { port = 4173, host = '127.0.0.1' } = {})
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', `http://${host}:${port}`);
-      if (req.method !== 'GET') {
+      if (req.method === 'GET') {
+        if (url.pathname === '/') return serveStatic(res, path.join(uiDir, 'index.html'), 'text/html; charset=utf-8');
+        if (url.pathname === '/app.js') return serveStatic(res, path.join(uiDir, 'app.js'), 'text/javascript; charset=utf-8');
+        if (url.pathname === '/style.css') return serveStatic(res, path.join(uiDir, 'style.css'), 'text/css; charset=utf-8');
+        if (url.pathname === '/api/courses') return handlers.handleApiCourses(url, res, url.searchParams.get('refresh') === '1');
+        if (url.pathname === '/api/overview') return handlers.handleApiOverview(url, res);
+        if (url.pathname === '/api/events') return handlers.handleApiEvents(req, res);
+        if (url.pathname === '/api/jobs/current') return handlers.handleApiJobState(res);
+      } else if (req.method === 'POST') {
+        if (url.pathname === '/api/jobs') return await handlers.handleApiJobStart(req, res);
+        if (url.pathname === '/api/jobs/cancel') return handlers.handleApiJobCancel(res);
+      } else {
         res.writeHead(405);
         res.end();
         return;
       }
-      if (url.pathname === '/') return serveStatic(res, path.join(uiDir, 'index.html'), 'text/html; charset=utf-8');
-      if (url.pathname === '/app.js') return serveStatic(res, path.join(uiDir, 'app.js'), 'text/javascript; charset=utf-8');
-      if (url.pathname === '/style.css') return serveStatic(res, path.join(uiDir, 'style.css'), 'text/css; charset=utf-8');
-      if (url.pathname === '/api/courses') return handlers.handleApiCourses(url, res, url.searchParams.get('refresh') === '1');
-      if (url.pathname === '/api/overview') return handlers.handleApiOverview(url, res);
-      if (url.pathname === '/api/events') return handlers.handleApiEvents(req, res);
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('not found');
     } catch (error) {
-      res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.writeHead(error.statusCode ?? 500, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ error: error.message }));
     }
   });
