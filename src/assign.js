@@ -30,6 +30,15 @@ export function selectGradeGaps(items = []) {
   return items.filter((item) => isAssignment(item) && isEmptyGrade(item.grade));
 }
 
+export function summarizeGradeGaps(items = []) {
+  const assignments = items.filter(isAssignment);
+  const gaps = assignments.filter((item) => isEmptyGrade(item.grade));
+  const h5pGaps = items.filter(
+    (item) => (item.mod === 'hvp' || item.mod === 'h5pactivity') && isEmptyGrade(item.grade),
+  );
+  return { total: items.length, assignments, gaps, h5pGaps };
+}
+
 export function escapeHtml(value = '') {
   return String(value)
     .replace(/&/g, '&amp;')

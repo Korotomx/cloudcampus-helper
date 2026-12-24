@@ -72,6 +72,7 @@ npm run login
 | `npm run run -- --section 5 --activity 668195 --submit` | 只提交一个活动 |
 | `npm run run -- --all --only-incomplete --include-empty --submit` | 连没有题目的 H5P（如 InteractiveBook）也打开并提交 |
 | `npm run grade` | 读取成绩册，列出未评分的作业和 H5P |
+| `npm run grade -- --json` | 同上，输出 JSON：`total`、`assignmentGaps`、`h5pGaps` |
 | `npm run assign` | 作业 dry-run：填写/上传到表单、截图，不保存 |
 | `npm run assign:submit` | 正式提交所有未提交作业 |
 | `npm run assign -- --verify` | 只检查每个作业的提交状态，不填写、不提交 |
@@ -178,7 +179,7 @@ npm run assign:submit         # 正式提交（默认要求显式接受提交声
 - 选择器集中在 `src/h5pDriver.js`；站点、课程、学期、间隔在 `config.json`。
 - 同一方案最多试 2 次；两次不过就停下来看日志，不连续换方案。
 - 模块依赖方向见 `docs/ARCHITECTURE.md`；`test/architecture.test.js` 会在 `npm test` 里检查边界。
-- 本地提交前跑 `npm test`（67 个测试）。
+- 本地提交前跑 `npm test`（69 个测试）。
 
 ## 安全与隐私
 

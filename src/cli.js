@@ -129,14 +129,14 @@ async function commandSolve(config, flags) {
   console.log(`[solve] output: ${result.dir}/answers.json`);
 }
 
-async function commandGrade(config) {
+async function commandGrade(config, flags) {
   const { browser, context, page } = await openBrowserSession(config);
 
   try {
     await page.goto(config.courseUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
     const ok = await waitForCourse(page, config, config.probeLoginTimeoutMs ?? 30000);
     if (!ok) throw new Error(`course page not reached (current url: ${page.url()}); run \`npm run login\` first`);
-    return await printGradeGaps(page, config);
+    return await printGradeGaps(page, config, flags);
   } finally {
     await context.close();
     await browser.close();
@@ -220,7 +220,7 @@ async function main() {
   if (command === 'extract') return commandExtract(config, flags);
   if (command === 'solve') return commandSolve(config, flags);
   if (command === 'run') return commandRun(config, flags);
-  if (command === 'grade') return commandGrade(config);
+  if (command === 'grade') return commandGrade(config, flags);
   if (command === 'assign') return commandAssign(config, flags);
   throw new Error(`unknown command: ${command}`);
 }

@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { isEmptyGrade, isAssignment } from './assign.js';
+import { isEmptyGrade, isAssignment, summarizeGradeGaps } from './assign.js';
 import { writeAssignmentFile } from './assignFiles.js';
 import { readSubmissionStatus, runAssignmentSubmission } from './assignDriver.js';
 import { SessionExpiredError } from './errors.js';
@@ -253,22 +253,29 @@ export async function runAssignments(page, config, flags = {}) {
   };
 }
 
-export async function printGradeGaps(page, config) {
+export async function printGradeGaps(page, config, flags = {}) {
   const gradebook = await readGradeReport(page, config);
-  const assignments = gradebook.items.filter(isAssignment);
-  const gaps = assignments.filter((item) => isEmptyGrade(item.grade));
+  const summary = summarizeGradeGaps(gradebook.items);
+  if (flags.json) {
+    console.log(JSON.stringify({
+      total: summary.total,
+      assignmentGaps: summary.gaps.map(({ cmid, name, grade, href }) => ({ cmid, name, grade, href })),
+      h5pGaps: summary.h5pGaps.map(({ cmid, name, href }) => ({ cmid, name, href })),
+    }, null, 2));
+    return { gradebook, ...summary };
+  }
+  const assignments = summary.assignments;
+  const gaps = summary.gaps;
   console.log(`[grade] items: ${gradebook.items.length}; assignments: ${assignments.length}; assignment gaps: ${gaps.length}`);
   for (const item of gaps) {
     console.log(`[grade] ${item.cmid} | ${item.name} | grade=${item.grade || '-'} | ${item.href}`);
   }
-  const h5pGaps = gradebook.items.filter(
-    (item) => (item.mod === 'hvp' || item.mod === 'h5pactivity') && isEmptyGrade(item.grade),
-  );
+  const h5pGaps = summary.h5pGaps;
   console.log(`[grade] ungraded H5P items: ${h5pGaps.length}`);
   for (const item of h5pGaps) {
     console.log(`[grade] ${item.cmid} | ${item.name} | ${item.href}`);
   }
   console.log('[grade] note: grade "-" means "not graded yet", not necessarily "not submitted".');
   console.log('[grade] note: submitted assignments keep "-" until a teacher grades them.');
-  return { gradebook, assignments, gaps, h5pGaps };
+  return { gradebook, ...summary };
 }
