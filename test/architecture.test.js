@@ -24,6 +24,7 @@ const DOMAIN = new Set([
   'gemini.js',
   'grid.js',
   'h5p.js',
+  'jobModel.js',
   'report.js',
   'review.js',
 ]);
@@ -41,6 +42,7 @@ const ORCHESTRATION = new Set([
   'assignRun.js',
   'dashboardServer.js',
   'extractRun.js',
+  'jobRunner.js',
   'probe.js',
   'runRun.js',
   'solveRun.js',

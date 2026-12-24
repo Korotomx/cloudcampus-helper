@@ -38,6 +38,44 @@
       </div>
     </section>
 
+    <section class="panel actions-panel" aria-label="操作引导">
+      <div class="panel-head"><span>操作引导</span><span id="job-state" class="muted">未运行任务</span></div>
+      <div class="steps">
+        <div class="step">
+          <div class="step-text"><span class="step-num">1</span><div><strong>登录 Moodle</strong><small>打开浏览器完成 Okta + MFA；登录态保存后其他操作才可用</small></div></div>
+          <button type="button" data-action="login">登录 / 刷新会话</button>
+        </div>
+        <div class="step">
+          <div class="step-text"><span class="step-num">2</span><div><strong>抓取课程内容</strong><small>extract --all：把 H5P 活动与题目抓到本地 data/</small></div></div>
+          <button type="button" data-action="extract">抓取</button>
+        </div>
+        <div class="step">
+          <div class="step-text"><span class="step-num">3</span><div><strong>生成答案</strong><small>solve --all：答案键优先，无答案键才调用模型并审查</small></div></div>
+          <button type="button" data-action="solve">生成答案</button>
+        </div>
+        <div class="step">
+          <div class="step-text"><span class="step-num">4</span><div><strong>预览填写</strong><small>run dry-run：真实打开 H5P 填写并截图，不提交</small></div></div>
+          <button type="button" data-action="run-dry">预览（不提交）</button>
+        </div>
+        <div class="step danger-step">
+          <div class="step-text"><span class="step-num">5</span><div><strong>提交 H5P</strong><small>run --submit：正式提交当前课程未完成活动</small></div></div>
+          <button type="button" class="danger" data-action="run-submit">提交 H5P</button>
+        </div>
+        <div class="step">
+          <div class="step-text"><span class="step-num">6</span><div><strong>作业（mod/assign）</strong><small>先检查提交状态 → dry-run → 有把握后再提交</small></div></div>
+          <div class="step-buttons">
+            <button type="button" data-action="assign-verify">检查状态</button>
+            <button type="button" data-action="assign-dry">预览</button>
+            <button type="button" class="danger" data-action="assign-submit">提交作业</button>
+          </div>
+        </div>
+      </div>
+      <div id="job-bar" class="job-bar hidden">
+        <div class="job-info"><span id="job-label"></span><span id="job-detail" class="muted"></span></div>
+        <button id="job-cancel" type="button">停止</button>
+      </div>
+    </section>
+
     <main class="layout">
       <section class="panel tasks-panel">
         <div class="panel-head"><span>任务清单</span><span id="task-count" class="muted"></span></div>
@@ -48,6 +86,19 @@
         <div id="activity-list" class="activity-list" aria-live="polite"></div>
       </aside>
     </main>
+  </div>
+
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 id="modal-title">确认提交</h3>
+      <p id="modal-detail"></p>
+      <label class="check-row"><input type="checkbox" id="modal-confirm-check"> 我确认对当前课程执行提交</label>
+      <label class="check-row hidden" id="statement-row"><input type="checkbox" id="modal-statement-check"> 我已阅读并接受提交声明（submission statement）</label>
+      <div class="modal-actions">
+        <button id="modal-cancel" type="button">取消</button>
+        <button id="modal-ok" type="button" class="danger" disabled>确认提交</button>
+      </div>
+    </div>
   </div>
   <script src="/app.js"></script>
 </body>

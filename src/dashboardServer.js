@@ -7,6 +7,7 @@ import { fetchEnrolledCourses } from './courseDiscovery.js';
 import { buildCourseOverview, findSemesterForCourse } from './dashboardModel.js';
 import { activityLogPath, parseActivityLines } from './activityLog.js';
 import { readCourseMeta } from './dataMeta.js';
+import { createJobManager } from './jobRunner.js';
 import { SessionExpiredError } from './errors.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -105,10 +106,23 @@ async function fetchLocalCourse(config) {
   };
 }
 
+async function readJsonBody(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 1024 * 1024) throw new Error('request body too large');
+    chunks.push(chunk);
+  }
+  const text = Buffer.concat(chunks).toString('utf8').trim();
+  return text ? JSON.parse(text) : {};
+}
+
 export function createDashboardHandlers(config) {
   let coursesCache = null;
   let coursesCacheAt = 0;
   let localCourseCache = null;
+  const jobs = createJobManager(config);
 
   async function getLocalCourse() {
     if (!localCourseCache) localCourseCache = await fetchLocalCourse(config);
@@ -122,7 +136,11 @@ export function createDashboardHandlers(config) {
       try {
         const fetched = await fetchEnrolledCourses(page, config);
         if (fetched.length > 0) {
-          coursesCache = { courses: fetched, source: 'moodle' };
+          const courses = fetched.map((course) => ({
+            ...course,
+            current: String(course.id) === String(config.courseId),
+          }));
+          coursesCache = { courses, source: 'moodle', defaultCourseId: String(config.courseId) };
           coursesCacheAt = Date.now();
           return coursesCache;
         }
@@ -133,8 +151,9 @@ export function createDashboardHandlers(config) {
     } catch (error) {
       const needsLogin = error instanceof SessionExpiredError;
       coursesCache = {
-        courses: [await getLocalCourse()],
+        courses: [{ ...(await getLocalCourse()), current: true }],
         source: 'local',
+        defaultCourseId: String(config.courseId),
         needsLogin,
         error: needsLogin
           ? '登录态已过期：先运行 `npm run login` 再点刷新'
@@ -143,7 +162,7 @@ export function createDashboardHandlers(config) {
       coursesCacheAt = Date.now();
       return coursesCache;
     }
-    coursesCache = { courses: [await getLocalCourse()], source: 'local', needsLogin: true, error: '登录态已过期：先运行 `npm run login` 再点刷新' };
+    coursesCache = { courses: [{ ...(await getLocalCourse()), current: true }], source: 'local', defaultCourseId: String(config.courseId), needsLogin: true, error: '登录态已过期：先运行 `npm run login` 再点刷新' };
     coursesCacheAt = Date.now();
     return coursesCache;
   }
@@ -227,7 +246,33 @@ export function createDashboardHandlers(config) {
     });
   }
 
-  return { loadCourses, handleApiCourses, handleApiOverview, handleApiEvents };
+  async function handleApiJobStart(req, res) {
+    const body = await readJsonBody(req);
+    const job = jobs.start(body);
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ job, ...jobs.getState() }));
+  }
+
+  function handleApiJobState(res) {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(jobs.getState()));
+  }
+
+  function handleApiJobCancel(res) {
+    jobs.cancel();
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(jobs.getState()));
+  }
+
+  return {
+    loadCourses,
+    handleApiCourses,
+    handleApiOverview,
+    handleApiEvents,
+    handleApiJobStart,
+    handleApiJobState,
+    handleApiJobCancel,
+  };
 }
 
 async function serveStatic(res, filePath, contentType) {
@@ -246,21 +291,26 @@ export function startDashboard(config, { port = 4173, host = '127.0.0.1' } = {})
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', `http://${host}:${port}`);
-      if (req.method !== 'GET') {
+      if (req.method === 'GET') {
+        if (url.pathname === '/') return serveStatic(res, path.join(uiDir, 'index.html'), 'text/html; charset=utf-8');
+        if (url.pathname === '/app.js') return serveStatic(res, path.join(uiDir, 'app.js'), 'text/javascript; charset=utf-8');
+        if (url.pathname === '/style.css') return serveStatic(res, path.join(uiDir, 'style.css'), 'text/css; charset=utf-8');
+        if (url.pathname === '/api/courses') return handlers.handleApiCourses(url, res, url.searchParams.get('refresh') === '1');
+        if (url.pathname === '/api/overview') return handlers.handleApiOverview(url, res);
+        if (url.pathname === '/api/events') return handlers.handleApiEvents(req, res);
+        if (url.pathname === '/api/jobs/current') return handlers.handleApiJobState(res);
+      } else if (req.method === 'POST') {
+        if (url.pathname === '/api/jobs') return await handlers.handleApiJobStart(req, res);
+        if (url.pathname === '/api/jobs/cancel') return handlers.handleApiJobCancel(res);
+      } else {
         res.writeHead(405);
         res.end();
         return;
       }
-      if (url.pathname === '/') return serveStatic(res, path.join(uiDir, 'index.html'), 'text/html; charset=utf-8');
-      if (url.pathname === '/app.js') return serveStatic(res, path.join(uiDir, 'app.js'), 'text/javascript; charset=utf-8');
-      if (url.pathname === '/style.css') return serveStatic(res, path.join(uiDir, 'style.css'), 'text/css; charset=utf-8');
-      if (url.pathname === '/api/courses') return handlers.handleApiCourses(url, res, url.searchParams.get('refresh') === '1');
-      if (url.pathname === '/api/overview') return handlers.handleApiOverview(url, res);
-      if (url.pathname === '/api/events') return handlers.handleApiEvents(req, res);
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('not found');
     } catch (error) {
-      res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.writeHead(error.statusCode ?? 500, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ error: error.message }));
     }
   });

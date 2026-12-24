@@ -83,7 +83,7 @@ npm run login
 
 多课程：用 `--course <id>` 临时切目标课程，并同时用 `--semester <name>` 给这门课单独的数据目录（例如 `2026-autumn-12821`），避免不同课程混在同一个 `data/<semester>/` 和 runs 目录；运行 extract / solve / run / assign 时会在 `data/<semester>/course.json` 记录 courseId，观察台据此切换课程数据。
 
-## 观察台（只读）
+## 观察台（操作引导）
 
 ```bash
 npm run dashboard            # http://127.0.0.1:4173
@@ -91,9 +91,11 @@ npm run dashboard -- --port 5000
 ```
 
 - 课程下拉：登录态有效时从 Moodle 读取已选课程；登录过期会回退到本地当前课程并提示先 `npm run login`。
-- 任务清单与进度：读取 `data/<semester>/` 与 `<runsDir>/<semester>/`（H5P 活动 + `mod/assign` 作业），每 5 秒刷新；只读，不触发提交。
+- 任务清单与进度：读取 `data/<semester>/` 与 `<runsDir>/<semester>/`（H5P 活动 + `mod/assign` 作业），每 5 秒刷新。
+- 操作引导：页面按钮封装完整流程——登录 / 抓取 / 生成答案 / dry-run / 提交 H5P / 作业检查、预览、提交；由后台子进程执行现有 CLI，同一时间只允许一个任务，可点「停止」取消，输出实时进入右侧动态。
+- 提交保护：「提交 H5P」「提交作业」必须经过确认框并勾选确认；提交作业还需额外接受 submission statement；`assign-submit` 会传 `--accept-statement`。
 - 实时动态：读取 `<runsDir>/<semester>/activity.jsonl`，在 `solve` / `run` / `assign` 运行时实时显示脚本与模型（DeepSeek / Gemini）正在做的事。
-- 其他课程本地尚无数据时会显示提示；先在终端对该课程运行 extract / solve / run。
+- 其他课程本地尚无数据时会显示提示；选中该课程直接点「抓取」会使用 `--semester <当前 semester>-<courseId>` 的独立数据目录。
 
 ## 推荐流程
 
@@ -194,7 +196,7 @@ npm run assign:submit         # 正式提交（默认要求显式接受提交声
 - 选择器集中在 `src/h5pDriver.js`；站点、课程、学期、间隔在 `config.json`。
 - 同一方案最多试 2 次；两次不过就停下来看日志，不连续换方案。
 - 模块依赖方向见 `docs/ARCHITECTURE.md`；`test/architecture.test.js` 会在 `npm test` 里检查边界。
-- 本地提交前跑 `npm test`（80 个测试）。
+- 本地提交前跑 `npm test`（87 个测试）。
 
 ## 安全与隐私
 

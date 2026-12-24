@@ -3,6 +3,9 @@ const state = {
   courseId: null,
   overview: null,
   events: [],
+  pendingAction: null,
+  lastHandledJobId: null,
+  activeJob: null,
 };
 
 const els = {
@@ -22,6 +25,20 @@ const els = {
   taskCount: document.getElementById('task-count'),
   activityList: document.getElementById('activity-list'),
   eventCount: document.getElementById('event-count'),
+  actionButtons: [...document.querySelectorAll('[data-action]')],
+  jobBar: document.getElementById('job-bar'),
+  jobLabel: document.getElementById('job-label'),
+  jobState: document.getElementById('job-state'),
+  jobDetail: document.getElementById('job-detail'),
+  jobCancel: document.getElementById('job-cancel'),
+  modal: document.getElementById('modal'),
+  modalTitle: document.getElementById('modal-title'),
+  modalDetail: document.getElementById('modal-detail'),
+  modalConfirmCheck: document.getElementById('modal-confirm-check'),
+  modalStatementRow: document.getElementById('statement-row'),
+  modalStatementCheck: document.getElementById('modal-statement-check'),
+  modalCancel: document.getElementById('modal-cancel'),
+  modalOk: document.getElementById('modal-ok'),
 };
 
 const STATUS_LABEL = {
@@ -34,7 +51,25 @@ const STATUS_LABEL = {
   failed: '失败',
 };
 
+const JOB_STATUS_LABEL = {
+  running: '运行中…',
+  succeeded: '已完成',
+  failed: '失败',
+  cancelled: '已停止',
+};
+
 const KIND_LABEL = { h5p: 'H5P', assignment: '作业' };
+
+const ACTION_LABEL = {
+  login: '登录 Moodle',
+  extract: '抓取课程内容',
+  solve: '生成答案',
+  'run-dry': '预览填写',
+  'run-submit': '提交 H5P',
+  'assign-verify': '检查作业状态',
+  'assign-dry': '作业预览',
+  'assign-submit': '提交作业',
+};
 
 function formatTime(iso) {
   if (!iso) return '';
@@ -60,18 +95,32 @@ function showNote(message) {
   els.courseNote.classList.remove('hidden');
 }
 
+async function postJson(url, body) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body ?? {}),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+  return data;
+}
+
 async function loadCourses(force = false) {
   const response = await fetch(`/api/courses${force ? '?refresh=1' : ''}`);
   const data = await response.json();
   state.courses = data.courses ?? [];
   const saved = localStorage.getItem('cloudcampus.courseId');
+  const preferred =
+    (saved && state.courses.find((course) => String(course.id) === saved)?.id) ??
+    state.courses.find((course) => course.current)?.id ??
+    state.courses[0]?.id ??
+    null;
   if (!state.courseId) {
-    state.courseId = state.courses.some((course) => String(course.id) === saved)
-      ? saved
-      : state.courses[0]?.id ?? null;
+    state.courseId = preferred;
   }
   if (!state.courses.some((course) => String(course.id) === String(state.courseId))) {
-    state.courseId = state.courses[0]?.id ?? null;
+    state.courseId = preferred;
   }
   const notes = [];
   if (data.error) notes.push(data.error);
@@ -116,15 +165,12 @@ function renderOverview() {
   els.pendingReview.textContent = summary.submitted ? `其中已提交待批改 ${summary.submitted} 项` : '';
   els.updatedAt.textContent = overview.updatedAt ? `更新于 ${formatTime(overview.updatedAt)}` : '';
 
-  if (overview.supported === false) {
-    showNote(overview.message || '该课程暂无本地数据');
-  }
   els.taskList.innerHTML = '';
   const tasks = overview.tasks ?? [];
   els.taskCount.textContent = `${summary.completed ?? 0}/${summary.total ?? 0} 完成`;
 
   if (tasks.length === 0) {
-    els.taskList.appendChild(el('div', 'empty', overview.message || '还没有任务数据；先运行 extract / solve。'));
+    els.taskList.appendChild(el('div', 'empty', overview.message || '还没有任务数据；点击上方「抓取」开始。'));
     return;
   }
 
@@ -183,7 +229,7 @@ function renderEvents() {
   els.activityList.innerHTML = '';
   els.eventCount.textContent = `${state.events.length} 条`;
   if (state.events.length === 0) {
-    els.activityList.appendChild(el('div', 'empty', '等待脚本/模型活动…运行 solve / run / assign 时会实时出现。'));
+    els.activityList.appendChild(el('div', 'empty', '等待脚本/模型活动…点击上方操作或运行命令时会实时出现。'));
     return;
   }
   for (const event of state.events) {
@@ -219,6 +265,138 @@ function connectEvents() {
   });
 }
 
+function renderJobView(data) {
+  const active = data?.active ?? null;
+  const last = data?.last ?? null;
+  state.activeJob = active;
+  for (const button of els.actionButtons) button.disabled = Boolean(active);
+
+  if (active) {
+    els.jobBar.classList.remove('hidden');
+    els.jobLabel.textContent = `${active.label}（课程 ${active.courseId}）`;
+    els.jobDetail.textContent = JOB_STATUS_LABEL[active.status] ?? active.status;
+    els.jobCancel.classList.remove('hidden');
+    els.jobState.textContent = `${active.label} · 运行中`;
+    return;
+  }
+
+  if (last) {
+    els.jobBar.classList.remove('hidden');
+    els.jobLabel.textContent = `${last.label}（课程 ${last.courseId}）`;
+    els.jobDetail.textContent = `${JOB_STATUS_LABEL[last.status] ?? last.status}${last.error ? `：${last.error}` : ''}`;
+    els.jobCancel.classList.add('hidden');
+    els.jobState.textContent = `上次任务：${last.label} · ${JOB_STATUS_LABEL[last.status] ?? last.status}`;
+  } else {
+    els.jobBar.classList.add('hidden');
+    els.jobState.textContent = '未运行任务';
+  }
+}
+
+function showJobError(message) {
+  els.jobBar.classList.remove('hidden');
+  els.jobLabel.textContent = '无法启动任务';
+  els.jobDetail.textContent = message;
+  els.jobCancel.classList.add('hidden');
+}
+
+async function startAction(action, extras = {}) {
+  try {
+    const body = {
+      action,
+      courseId: state.courseId,
+      semester: state.overview?.semester,
+      ...extras,
+    };
+    const data = await postJson('/api/jobs', body);
+    renderJobView(data);
+    if (action === 'login') {
+      showNote('浏览器已打开，请在打开的窗口完成 Okta 登录；完成后观察台会自动刷新。');
+    }
+    return data;
+  } catch (error) {
+    showJobError(error.message);
+    return null;
+  }
+}
+
+function openConfirmModal(action) {
+  state.pendingAction = action;
+  els.modalConfirmCheck.checked = false;
+  els.modalStatementCheck.checked = false;
+  els.modalStatementRow.classList.toggle('hidden', action !== 'assign-submit');
+  els.modalTitle.textContent = action === 'assign-submit' ? '确认提交作业' : '确认提交 H5P';
+
+  const course = state.courses.find((entry) => String(entry.id) === String(state.courseId));
+  const summary = state.overview?.summary ?? {};
+  const base = `${course?.title ?? state.courseId}（课程 ${state.courseId}）`;
+  els.modalDetail.textContent = action === 'assign-submit'
+    ? `${base}：将提交所有未提交的作业（遇到 submission statement 会按你的确认勾选）。当前统计：${summary.total ?? 0} 项任务。`
+    : `${base}：将提交所有未完成/待提交的 H5P 活动。当前统计：已完成 ${summary.completed ?? 0}，待完成 ${summary.pending ?? 0}。建议先运行 dry-run。`;
+  updateModalOk();
+  els.modal.classList.remove('hidden');
+}
+
+function closeConfirmModal() {
+  els.modal.classList.add('hidden');
+  state.pendingAction = null;
+}
+
+function updateModalOk() {
+  const ok =
+    els.modalConfirmCheck.checked &&
+    (state.pendingAction !== 'assign-submit' || els.modalStatementCheck.checked);
+  els.modalOk.disabled = !ok;
+}
+
+async function pollJobs() {
+  try {
+    const response = await fetch('/api/jobs/current');
+    const data = await response.json();
+    renderJobView(data);
+    const last = data.last;
+    if (last && last.id !== state.lastHandledJobId) {
+      state.lastHandledJobId = last.id;
+      if (last.action === 'login') await loadCourses(true);
+      await loadOverview();
+    }
+  } catch {
+    // ignore transient polling errors
+  }
+}
+
+els.actionButtons.forEach((button) => {
+  button.addEventListener('click', async () => {
+    const action = button.dataset.action;
+    if (action === 'run-submit' || action === 'assign-submit') {
+      openConfirmModal(action);
+      return;
+    }
+    await startAction(action);
+  });
+});
+
+els.modalConfirmCheck.addEventListener('change', updateModalOk);
+els.modalStatementCheck.addEventListener('change', updateModalOk);
+els.modalCancel.addEventListener('click', closeConfirmModal);
+els.modalOk.addEventListener('click', async () => {
+  const action = state.pendingAction;
+  if (!action) return;
+  closeConfirmModal();
+  await startAction(action, {
+    confirm: true,
+    acceptStatement: action === 'assign-submit' ? true : undefined,
+  });
+});
+
+els.jobCancel.addEventListener('click', async () => {
+  try {
+    const data = await postJson('/api/jobs/cancel');
+    renderJobView(data);
+  } catch (error) {
+    showJobError(error.message);
+  }
+});
+
 els.courseSelect.addEventListener('change', async () => {
   state.courseId = els.courseSelect.value;
   localStorage.setItem('cloudcampus.courseId', state.courseId);
@@ -235,9 +413,11 @@ async function boot() {
   await loadOverview();
   renderEvents();
   connectEvents();
+  await pollJobs();
   setInterval(() => {
     if (state.overview?.supported !== false) loadOverview().catch(() => {});
   }, 5000);
+  setInterval(pollJobs, 1500);
 }
 
 boot().catch((error) => showNote(`页面加载失败：${error.message}`));
