@@ -6,6 +6,8 @@ import { runProbe } from './probe.js';
 import { runAllSections, runSection } from './runRun.js';
 import { runSolve, runSolveAll } from './solveRun.js';
 import { printGradeGaps, runAssignments } from './assignRun.js';
+import { activityLogPath, configureActivityLog } from './activityLog.js';
+import { startDashboard } from './dashboardServer.js';
 
 function parseFlags(argv) {
   const flags = {};
@@ -143,6 +145,14 @@ async function commandGrade(config, flags) {
   }
 }
 
+async function commandDashboard(config, flags) {
+  const port = Number(flags.port) || 4173;
+  const dashboard = await startDashboard(config, { port });
+  console.log(`[dashboard] ${dashboard.url}`);
+  console.log('[dashboard] read-only monitor; press Ctrl+C to stop');
+  return dashboard;
+}
+
 async function commandAssign(config, flags) {
   const { browser, context, page } = await openBrowserSession(config);
 
@@ -206,7 +216,7 @@ async function main() {
   const flags = parseFlags(rest);
 
   if (!command || command === 'help') {
-    console.log('usage: node src/cli.js <login|probe|extract|solve|run|grade|assign> [--course <id>] [--activity <index|url|id>] [--section <number|title>] [--dir <path>] [--all] [--only-incomplete] [--submit] [--verify] [--force] [--headless] [--include-empty] [--id <cmid[,cmid]>] [--accept-statement]');
+    console.log('usage: node src/cli.js <login|probe|extract|solve|run|grade|assign|dashboard> [--course <id>] [--activity <index|url|id>] [--section <number|title>] [--dir <path>] [--all] [--only-incomplete] [--submit] [--verify] [--force] [--headless] [--include-empty] [--id <cmid[,cmid]>] [--accept-statement] [--json] [--port <port>]');
     return;
   }
 
@@ -214,6 +224,7 @@ async function main() {
     ...(flags.course ? { courseId: Number(flags.course) } : {}),
     ...(flags.headless ? { headless: true } : {}),
   });
+  configureActivityLog(activityLogPath(config));
 
   if (command === 'login') return commandLogin(config);
   if (command === 'probe') return commandProbe(config, flags);
@@ -222,6 +233,7 @@ async function main() {
   if (command === 'run') return commandRun(config, flags);
   if (command === 'grade') return commandGrade(config, flags);
   if (command === 'assign') return commandAssign(config, flags);
+  if (command === 'dashboard') return commandDashboard(config, flags);
   throw new Error(`unknown command: ${command}`);
 }
 

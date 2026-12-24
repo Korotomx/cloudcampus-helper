@@ -6,6 +6,7 @@ import { readSubmissionStatus, runAssignmentSubmission } from './assignDriver.js
 import { SessionExpiredError } from './errors.js';
 import { readGradeReport } from './gradebook.js';
 import { formatDuration } from './report.js';
+import { emitActivity } from './activityLog.js';
 
 async function readJson(filePath, fallback = null) {
   try {
@@ -96,6 +97,12 @@ export async function runAssignments(page, config, flags = {}) {
   let paused = false;
 
   const selected = plan.filter((entry) => (idSet ? idSet.has(entry.item.cmid) : true));
+  emitActivity({
+    type: 'assign.start',
+    source: 'assign',
+    message: `作业流程：${mode} · ${selected.length} 项`,
+    data: { mode, selected: selected.length },
+  });
   console.log(
     `[assign] grade items: ${gradebook.items.length}; assignments: ${plan.length}; selected: ${selected.length}; mode: ${mode}`,
   );
@@ -111,6 +118,12 @@ export async function runAssignments(page, config, flags = {}) {
     };
 
     if (entry.missingContent && !flags.verify) {
+      emitActivity({
+        type: 'assign.skip',
+        source: 'assign',
+        message: `跳过：${item.name}（缺少作答内容）`,
+        data: { cmid: item.cmid },
+      });
       results.push({ ...base, status: 'no-content', reason: `missing ${answersPath}` });
       console.log(`[assign] ${item.name}: no content`);
       continue;
@@ -120,13 +133,26 @@ export async function runAssignments(page, config, flags = {}) {
       try {
         const before = await readSubmissionStatus(page, item);
         results.push({ ...base, status: before.status, before });
+        emitActivity({
+          type: 'assign.verify',
+          source: 'assign',
+          message: `${item.name}：${before.status}`,
+          data: { cmid: item.cmid, status: before.status },
+        });
         console.log(`[assign] ${item.name}: ${before.status} (${before.statusText || 'no status'})`);
       } catch (error) {
         if (error instanceof SessionExpiredError) {
           paused = true;
           results.push({ ...base, status: 'paused', reason: error.message });
+          emitActivity({ type: 'assign.paused', source: 'assign', message: '会话过期，作业流程暂停', data: {} });
           break;
         }
+        emitActivity({
+          type: 'assign.failed',
+          source: 'assign',
+          message: `失败：${item.name}（${error.message}）`,
+          data: { cmid: item.cmid },
+        });
         results.push({ ...base, status: 'failed', reason: error.message });
         console.log(`[assign] ${item.name}: failed ${error.message}`);
       }
@@ -165,6 +191,12 @@ export async function runAssignments(page, config, flags = {}) {
     }
 
     try {
+      emitActivity({
+        type: 'assign.start_item',
+        source: 'assign',
+        message: `处理作业：${item.name}`,
+        data: { cmid: item.cmid, mode },
+      });
       const result = await runAssignmentSubmission(
         page,
         config,
@@ -179,6 +211,12 @@ export async function runAssignments(page, config, flags = {}) {
         },
       );
       results.push({ ...base, ...result });
+      emitActivity({
+        type: 'assign.done',
+        source: 'assign',
+        message: `${item.name}：${result.status}${result.reason ? `（${result.reason}）` : ''}`,
+        data: { cmid: item.cmid, status: result.status },
+      });
       console.log(
         `[assign] ${item.name}: ${result.status}${result.reason ? ` (${result.reason})` : ''}`,
       );
@@ -186,10 +224,17 @@ export async function runAssignments(page, config, flags = {}) {
       if (error instanceof SessionExpiredError) {
         paused = true;
         results.push({ ...base, status: 'paused', reason: error.message });
+        emitActivity({ type: 'assign.paused', source: 'assign', message: '会话过期，作业流程暂停', data: {} });
         console.log('[assign] paused: session expired');
         break;
       }
       results.push({ ...base, status: 'failed', reason: error.message });
+      emitActivity({
+        type: 'assign.failed',
+        source: 'assign',
+        message: `失败：${item.name}（${error.message}）`,
+        data: { cmid: item.cmid },
+      });
       console.log(`[assign] ${item.name}: failed ${error.message}`);
     }
 
@@ -240,6 +285,12 @@ export async function runAssignments(page, config, flags = {}) {
       paused,
     }),
   );
+  emitActivity({
+    type: 'assign.finish',
+    source: 'assign',
+    message: `作业流程结束：${mode} · ${results.length} 项`,
+    data: { mode, results: results.length, paused },
+  });
 
   return {
     manifestPath,
