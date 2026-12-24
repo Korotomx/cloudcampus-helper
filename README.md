@@ -247,6 +247,7 @@ cli.js                    # entry point only
 - Domain modules never import browser, driver, orchestration, or `cli.js` modules; drivers never import orchestration or `cli.js`; nothing imports `cli.js`.
 - `test/architecture.test.js` enforces these boundaries and requires every module to be classified in a layer.
 - Run `npm test` before committing (87 tests, no login/network/paid model calls).
+- GitHub Actions runs `npm test` on pushes to `main` and on pull requests (Node 22).
 - After a site change, run `npm run smoke` and inspect probe artifacts and selectors. Selectors live in `src/h5pDriver.js`; site, course, semester, and delays live in `config.json`.
 - If a fix fails twice, stop and inspect the logs instead of trying more variations.
 - `AGENT_QUEUE.md` records AFK task rules, QA checklists, and the feedback triage workflow.
