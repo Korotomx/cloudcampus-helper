@@ -76,6 +76,11 @@ export async function reviewAnswers(
       continue;
     }
 
+    if (answer.cached && answer.review) {
+      results.push(answer);
+      continue;
+    }
+
     let independent;
     try {
       independent = await reviewer({ question, primaryAnswer: answer });

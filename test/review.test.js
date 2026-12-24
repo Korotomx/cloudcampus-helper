@@ -158,6 +158,77 @@ test('reviewAnswers falls back to the primary model when the reviewer fails', as
   assert.equal(result.flagged, undefined);
 });
 
+test('reviewAnswers reuses a cached answer that already has a review', async () => {
+  const question = {
+    id: 'c1',
+    type: 'blanks',
+    answerKey: false,
+    blanks: [{ answer: 'layer' }],
+    wordBank: ['layer'],
+  };
+  const review = {
+    agrees: true,
+    independentValues: ['layer'],
+    rationale: 'cached review',
+    independent: true,
+    status: 'agreed',
+  };
+  const answer = {
+    questionId: 'c1',
+    type: 'blanks',
+    source: 'primary',
+    values: ['layer'],
+    cached: true,
+    review,
+  };
+
+  let reviewerCalls = 0;
+  const [result] = await reviewAnswers([question], [answer], {
+    reviewer: async () => {
+      reviewerCalls += 1;
+      return { values: ['layer'] };
+    },
+    primaryModel: async () => {
+      throw new Error('primary should not be called');
+    },
+  });
+
+  assert.equal(reviewerCalls, 0);
+  assert.deepEqual(result.review, review);
+});
+
+test('reviewAnswers reviews a cached answer that has no prior review', async () => {
+  const question = {
+    id: 'c2',
+    type: 'blanks',
+    answerKey: false,
+    blanks: [{ answer: 'layer' }],
+    wordBank: ['layer'],
+  };
+  const answer = {
+    questionId: 'c2',
+    type: 'blanks',
+    source: 'primary',
+    values: ['layer'],
+    cached: true,
+  };
+
+  let reviewerCalls = 0;
+  const [result] = await reviewAnswers([question], [answer], {
+    reviewer: async () => {
+      reviewerCalls += 1;
+      return { values: ['layer'], rationale: 'same answer', confidence: 0.9 };
+    },
+    primaryModel: async () => {
+      throw new Error('primary should not be called');
+    },
+  });
+
+  assert.equal(reviewerCalls, 1);
+  assert.equal(result.review.status, 'agreed');
+  assert.equal(result.review.agrees, true);
+});
+
 test('reviewAnswers skips answer-key and short-answer questions', async () => {
   const questions = [
     { id: 'k1', type: 'blanks', answerKey: true, blanks: [{ answer: 'layer' }] },

@@ -29,11 +29,12 @@
 - 验收：`test/config.test.js` 补齐上述拒绝用例和尾斜杠用例；`npm test` 全绿。
 - Done: 2026-12-24 — `src/config.js` 用 `new URL()` 校验 `baseUrl` 协议仅限 `http:`/`https:`；`courseId` 仅接受正整数 number 或纯数字字符串（`/^[1-9]\d*$/`），拒绝布尔、小数、0、负数、非数字/带小数点字符串与对象；尾斜杠归一化与输出字段不变。`test/config.test.js` 新增 4 个用例（尾斜杠+数字字符串、非法 baseUrl、非法 courseId、http 基础地址）。`npm test` 59/59 全绿；覆盖率 config.js 93.48% / all files 89.65%。文件：`src/config.js`、`test/config.test.js`、`AGENT_QUEUE.md`。
 
-### Q-002 [bug] [AFK] [blocked by Q-001] 缓存命中且已有 review 结论时跳过 reviewer
+### Q-002 [bug] [AFK] [x] 缓存命中且已有 review 结论时跳过 reviewer
 
 - 证据：`src/solveRun.js:76` 把所有答案（含 `cached: true`）交给 `reviewAnswers`；`src/review.js:74` 只跳过 answer-key 与简答，缓存命中的客观题会再次调用 Gemini，重复消耗额度。
 - 要求：若答案 `cached` 且已有 `review`（如 `agreed` / `reconciled` / `divergent`），直接复用、不调用 `reviewer`；没有 `review` 的旧缓存照常审查并补写结论；未缓存答案行为不变。
 - 验收：`test/review.test.js` 新增：带 `review` 的缓存答案 `reviewerCalls === 0`；无 `review` 的缓存答案 `reviewerCalls === 1`；`npm test` 全绿。
+- Done: 2026-12-24 — `src/review.js` 在跳过 answer-key/简答之后新增 `if (answer.cached && answer.review)` 分支直接返回原答案（保留已有 review，不调用 reviewer/primaryModel）；未缓存答案路径不变。`test/review.test.js` 新增 2 个用例：带 review 的缓存答案 reviewerCalls 0 且 review 原样复用；无 review 的缓存答案 reviewerCalls 1 并补写 agreed 结论。`npm test` 61/61 全绿；覆盖率 review.js 89.54% / all files 89.69%。文件：`src/review.js`、`test/review.test.js`、`AGENT_QUEUE.md`。
 
 ### Q-004 [polish] [AFK] README 测试数量与现状一致
 
