@@ -19,7 +19,7 @@
     "assign": "node src/cli.js assign",
     "assign:submit": "node src/cli.js assign --submit",
     "dashboard": "node src/cli.js dashboard",
-    "test": "node --test test"
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "playwright": "1.65.2"
