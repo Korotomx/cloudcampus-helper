@@ -5,7 +5,7 @@
 ## 代理规则
 
 - 每轮只领 **一个** 任务。
-- 选择顺序：`critical bug` > `dev infra` > `tracer bullet` > `polish/quick win` > `refactor`。
+- 选择顺序：`critical bug` > `dev infra` > `bug` > `tracer bullet` > `polish/quick win` > `refactor`。
 - 只领 `AFK`；跳过 `HITL`、已完成、以及 `blocked by` 尚在阻塞的任务。
 - 先读 `README.md` 与 `docs/DESIGN.md`；只改 `src/`、`test/`、`docs/`、`README.md`。
 - 不碰 `profile/`、`data/`、`runs/`、`.env`、密钥；不 `git push`。
@@ -35,6 +35,12 @@
 - 要求：若答案 `cached` 且已有 `review`（如 `agreed` / `reconciled` / `divergent`），直接复用、不调用 `reviewer`；没有 `review` 的旧缓存照常审查并补写结论；未缓存答案行为不变。
 - 验收：`test/review.test.js` 新增：带 `review` 的缓存答案 `reviewerCalls === 0`；无 `review` 的缓存答案 `reviewerCalls === 1`；`npm test` 全绿。
 - Done: 2026-12-24 — `src/review.js` 在跳过 answer-key/简答之后新增 `if (answer.cached && answer.review)` 分支直接返回原答案（保留已有 review，不调用 reviewer/primaryModel）；未缓存答案路径不变。`test/review.test.js` 新增 2 个用例：带 review 的缓存答案 reviewerCalls 0 且 review 原样复用；无 review 的缓存答案 reviewerCalls 1 并补写 agreed 结论。`npm test` 61/61 全绿；覆盖率 review.js 89.54% / all files 89.69%。文件：`src/review.js`、`test/review.test.js`、`AGENT_QUEUE.md`。
+
+### Q-006 [bug] [AFK] [blocked by Q-002] 旧缓存补审查后把 review 回写 AnswerCache
+
+- 证据（人工 review Q-002 时发现）：`src/answer.js:188` 命中缓存时返回的是 `{ ...cached, questionId, cached: true }` 浅拷贝；`src/solveRun.js` 在 `reviewAnswers` 之后没有把新 `review` 写回 `cache`。所以没有 `review` 的旧缓存每轮都会重新调用 reviewer，永远补不上。
+- 要求：缓存命中且原条目没有 `review` 时，审查完成后把该条目的 `review`（及审查导致的 `values`/`validation`/`flagged` 变更）写回 cache，使下一轮直接命中；已有 `review` 的缓存行为不变。
+- 验收：新增单元测试——同一 cache 连续两轮 `buildAnswers` + `reviewAnswers`（或抽出的回写 helper），第二轮 `reviewerCalls === 0`；`npm test` 全绿。
 
 ### Q-004 [polish] [AFK] [x] README 测试数量与现状一致
 
