@@ -36,11 +36,12 @@
 - 验收：`test/review.test.js` 新增：带 `review` 的缓存答案 `reviewerCalls === 0`；无 `review` 的缓存答案 `reviewerCalls === 1`；`npm test` 全绿。
 - Done: 2026-12-24 — `src/review.js` 在跳过 answer-key/简答之后新增 `if (answer.cached && answer.review)` 分支直接返回原答案（保留已有 review，不调用 reviewer/primaryModel）；未缓存答案路径不变。`test/review.test.js` 新增 2 个用例：带 review 的缓存答案 reviewerCalls 0 且 review 原样复用；无 review 的缓存答案 reviewerCalls 1 并补写 agreed 结论。`npm test` 61/61 全绿；覆盖率 review.js 89.54% / all files 89.69%。文件：`src/review.js`、`test/review.test.js`、`AGENT_QUEUE.md`。
 
-### Q-006 [bug] [AFK] [blocked by Q-002] 旧缓存补审查后把 review 回写 AnswerCache
+### Q-006 [bug] [AFK] [x] 旧缓存补审查后把 review 回写 AnswerCache
 
 - 证据（人工 review Q-002 时发现）：`src/answer.js:188` 命中缓存时返回的是 `{ ...cached, questionId, cached: true }` 浅拷贝；`src/solveRun.js` 在 `reviewAnswers` 之后没有把新 `review` 写回 `cache`。所以没有 `review` 的旧缓存每轮都会重新调用 reviewer，永远补不上。
 - 要求：缓存命中且原条目没有 `review` 时，审查完成后把该条目的 `review`（及审查导致的 `values`/`validation`/`flagged` 变更）写回 cache，使下一轮直接命中；已有 `review` 的缓存行为不变。
 - 验收：新增单元测试——同一 cache 连续两轮 `buildAnswers` + `reviewAnswers`（或抽出的回写 helper），第二轮 `reviewerCalls === 0`；`npm test` 全绿。
+- Done: 2026-12-24 — `src/review.js` 新增内部 `writeBackReview`（去掉 `cached` 标记后 `cache.set`），`reviewAnswers` 接收可选 `cache`，仅在「原答案 `cached` 且无 `review`」时于审查完成后回写（含 reviewer 失败走 fallback 的分支），写回的答案带 `review` 及 reconcile/fallback 导致的 `values`/`validation`/`flagged` 变更；已有 `review` 的缓存与未缓存答案行为不变。`src/solveRun.js` 把 `cache` 传入 `reviewAnswers`。`test/review.test.js` 新增 2 个用例：两轮 `buildAnswers`+`reviewAnswers` 第二轮 `reviewerCalls` 仍为 1（等于第二轮 0 次、命中带 review 的缓存）；分歧 reconcile 后的 `values`/`review` 回写缓存并在第二轮复用。`README.md` 测试数同步为 63。`npm test` 63/63 全绿；覆盖率 review.js 90.30% / all files 89.97%。文件：`src/review.js`、`src/solveRun.js`、`test/review.test.js`、`README.md`、`AGENT_QUEUE.md`。
 
 ### Q-004 [polish] [AFK] [x] README 测试数量与现状一致
 

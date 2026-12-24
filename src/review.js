@@ -59,10 +59,17 @@ async function fallbackReview(question, answer, { primaryModel, context }) {
   return answer;
 }
 
+function writeBackReview(cache, question, answer) {
+  if (!cache) return;
+  const entry = { ...answer };
+  delete entry.cached;
+  cache.set(question, entry);
+}
+
 export async function reviewAnswers(
   questions,
   answers,
-  { reviewer, primaryModel, context = '' } = {},
+  { reviewer, primaryModel, context = '', cache = null } = {},
 ) {
   const answersById = new Map(answers.map((answer) => [answer.questionId, answer]));
   const results = [];
@@ -81,11 +88,15 @@ export async function reviewAnswers(
       continue;
     }
 
+    const writeBack = cache && answer.cached && !answer.review;
+
     let independent;
     try {
       independent = await reviewer({ question, primaryAnswer: answer });
     } catch {
-      results.push(await fallbackReview(question, answer, { primaryModel, context }));
+      const fallback = await fallbackReview(question, answer, { primaryModel, context });
+      if (writeBack) writeBackReview(cache, question, fallback);
+      results.push(fallback);
       continue;
     }
 
@@ -125,6 +136,7 @@ export async function reviewAnswers(
       }
     }
 
+    if (writeBack) writeBackReview(cache, question, answer);
     results.push(answer);
   }
 

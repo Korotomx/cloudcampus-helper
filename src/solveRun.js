@@ -83,6 +83,7 @@ export async function runSolve(config, flags = {}) {
     reviewer,
     primaryModel,
     context,
+    cache,
   });
 
   const output = {
