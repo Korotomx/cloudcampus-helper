@@ -6,6 +6,8 @@ import { runProbe } from './probe.js';
 import { runAllSections, runSection } from './runRun.js';
 import { runSolve, runSolveAll } from './solveRun.js';
 import { printGradeGaps, runAssignments } from './assignRun.js';
+import { activityLogPath, configureActivityLog } from './activityLog.js';
+import { startDashboard } from './dashboardServer.js';
 
 function parseFlags(argv) {
   const flags = {};
@@ -129,18 +131,26 @@ async function commandSolve(config, flags) {
   console.log(`[solve] output: ${result.dir}/answers.json`);
 }
 
-async function commandGrade(config) {
+async function commandGrade(config, flags) {
   const { browser, context, page } = await openBrowserSession(config);
 
   try {
     await page.goto(config.courseUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
     const ok = await waitForCourse(page, config, config.probeLoginTimeoutMs ?? 30000);
     if (!ok) throw new Error(`course page not reached (current url: ${page.url()}); run \`npm run login\` first`);
-    return await printGradeGaps(page, config);
+    return await printGradeGaps(page, config, flags);
   } finally {
     await context.close();
     await browser.close();
   }
+}
+
+async function commandDashboard(config, flags) {
+  const port = Number(flags.port) || 4173;
+  const dashboard = await startDashboard(config, { port });
+  console.log(`[dashboard] ${dashboard.url}`);
+  console.log('[dashboard] read-only monitor; press Ctrl+C to stop');
+  return dashboard;
 }
 
 async function commandAssign(config, flags) {
@@ -206,7 +216,7 @@ async function main() {
   const flags = parseFlags(rest);
 
   if (!command || command === 'help') {
-    console.log('usage: node src/cli.js <login|probe|extract|solve|run|grade|assign> [--course <id>] [--activity <index|url|id>] [--section <number|title>] [--dir <path>] [--all] [--only-incomplete] [--submit] [--verify] [--force] [--headless] [--include-empty] [--id <cmid[,cmid]>] [--accept-statement]');
+    console.log('usage: node src/cli.js <login|probe|extract|solve|run|grade|assign|dashboard> [--course <id>] [--activity <index|url|id>] [--section <number|title>] [--dir <path>] [--all] [--only-incomplete] [--submit] [--verify] [--force] [--headless] [--include-empty] [--id <cmid[,cmid]>] [--accept-statement] [--json] [--port <port>]');
     return;
   }
 
@@ -214,14 +224,16 @@ async function main() {
     ...(flags.course ? { courseId: Number(flags.course) } : {}),
     ...(flags.headless ? { headless: true } : {}),
   });
+  configureActivityLog(activityLogPath(config));
 
   if (command === 'login') return commandLogin(config);
   if (command === 'probe') return commandProbe(config, flags);
   if (command === 'extract') return commandExtract(config, flags);
   if (command === 'solve') return commandSolve(config, flags);
   if (command === 'run') return commandRun(config, flags);
-  if (command === 'grade') return commandGrade(config);
+  if (command === 'grade') return commandGrade(config, flags);
   if (command === 'assign') return commandAssign(config, flags);
+  if (command === 'dashboard') return commandDashboard(config, flags);
   throw new Error(`unknown command: ${command}`);
 }
 

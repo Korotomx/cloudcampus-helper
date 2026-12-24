@@ -10,6 +10,7 @@ import {
   safeFileName,
   selectGradeGaps,
   statusFromText,
+  summarizeGradeGaps,
 } from '../src/assign.js';
 import { buildImageSvg } from '../src/assignFiles.js';
 
@@ -97,4 +98,25 @@ test('buildImageSvg renders the three file layouts', () => {
   assert.match(poster, /<svg/);
   assert.match(mindmap, /Social media and youth/);
   assert.match(page, /Hello/);
+});
+
+test('summarizeGradeGaps counts assignments, assignment gaps, and ungraded H5P items', () => {
+  const items = [
+    { cmid: '1', name: 'Essay', mod: 'assign', href: 'https://x/mod/assign/view.php?id=1', grade: '-' },
+    { cmid: '2', name: 'Quiz', mod: 'assign', href: 'https://x/mod/assign/view.php?id=2', grade: '10.00' },
+    { cmid: '3', name: 'H5P', mod: 'hvp', href: 'https://x/mod/hvp/view.php?id=3', grade: '–' },
+    { cmid: '4', name: 'Interactive', mod: 'h5pactivity', href: 'https://x/mod/h5pactivity/view.php?id=4', grade: '' },
+    { cmid: '5', name: 'Other', mod: 'quiz', href: 'https://x/mod/quiz/view.php?id=5', grade: '-' },
+  ];
+
+  const summary = summarizeGradeGaps(items);
+
+  assert.equal(summary.total, 5);
+  assert.equal(summary.assignments.length, 2);
+  assert.deepEqual(summary.gaps.map((item) => item.cmid), ['1']);
+  assert.deepEqual(summary.h5pGaps.map((item) => item.cmid), ['3', '4']);
+});
+
+test('summarizeGradeGaps handles an empty gradebook', () => {
+  assert.deepEqual(summarizeGradeGaps(), { total: 0, assignments: [], gaps: [], h5pGaps: [] });
 });

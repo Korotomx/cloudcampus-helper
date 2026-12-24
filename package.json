@@ -18,6 +18,7 @@
     "grade": "node src/cli.js grade",
     "assign": "node src/cli.js assign",
     "assign:submit": "node src/cli.js assign --submit",
+    "dashboard": "node src/cli.js dashboard",
     "test": "node --test test"
   },
   "dependencies": {
