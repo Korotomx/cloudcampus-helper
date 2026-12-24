@@ -58,6 +58,8 @@ test('summarizeActivityTask combines questions, answers, and latest run status',
   assert.equal(task.answered, 2);
   assert.equal(task.divergent, 1);
   assert.equal(task.score, 'You got 2 out of 2 points');
+  assert.equal(task.progressPercent, 100);
+  assert.equal(task.progressLabel, '已作答 2/2');
   assert.equal(task.lastRun, '2026-12-24T00:00:00.000Z');
 });
 
@@ -102,9 +104,11 @@ test('buildAssignmentTasks maps submission results and missing content', () => {
   assert.equal(tasks.length, 2);
   assert.equal(tasks[0].status, 'submitted');
   assert.equal(tasks[0].hasContent, true);
+  assert.equal(tasks[0].progressPercent, 100);
   assert.equal(tasks[1].status, 'failed');
   assert.equal(tasks[1].note, 'no internet');
   assert.equal(tasks[1].hasContent, false);
+  assert.equal(tasks[1].progressPercent, 0);
 });
 
 test('buildAssignmentTasks distinguishes graded from submitted-ungraded', () => {

@@ -6,6 +6,7 @@ const state = {
   pendingAction: null,
   lastHandledJobId: null,
   activeJob: null,
+  eventFilter: 'all',
 };
 
 const els = {
@@ -13,6 +14,8 @@ const els = {
   refresh: document.getElementById('refresh'),
   liveStatus: document.getElementById('live-status'),
   courseNote: document.getElementById('course-note'),
+  courseTitle: document.getElementById('course-title'),
+  courseSubtitle: document.getElementById('course-subtitle'),
   statTotal: document.getElementById('stat-total'),
   statCompleted: document.getElementById('stat-completed'),
   statPending: document.getElementById('stat-pending'),
@@ -25,6 +28,7 @@ const els = {
   taskCount: document.getElementById('task-count'),
   activityList: document.getElementById('activity-list'),
   eventCount: document.getElementById('event-count'),
+  filterChips: [...document.querySelectorAll('.filter-chip')],
   actionButtons: [...document.querySelectorAll('[data-action]')],
   jobBar: document.getElementById('job-bar'),
   jobLabel: document.getElementById('job-label'),
@@ -58,18 +62,31 @@ const JOB_STATUS_LABEL = {
   cancelled: '已停止',
 };
 
-const KIND_LABEL = { h5p: 'H5P', assignment: '作业' };
-
-const ACTION_LABEL = {
-  login: '登录 Moodle',
-  extract: '抓取课程内容',
-  solve: '生成答案',
-  'run-dry': '预览填写',
-  'run-submit': '提交 H5P',
-  'assign-verify': '检查作业状态',
-  'assign-dry': '作业预览',
-  'assign-submit': '提交作业',
+const EVENT_TYPE_LABEL = {
+  'model.start': '模型调用',
+  'model.done': '模型完成',
+  'model.error': '模型错误',
+  'job.start': '任务开始',
+  'job.output': '脚本输出',
+  'job.done': '任务结束',
+  'job.cancel': '任务取消',
+  'solve.start': '开始解题',
+  'solve.answers': '答案生成',
+  'solve.done': '解题完成',
+  'review.start': '开始审查',
+  'review.done': '审查完成',
+  'activity.start': '开始活动',
+  'activity.done': '活动完成',
+  'activity.skip': '跳过活动',
+  'activity.failed': '活动失败',
+  'section.done': '小节完成',
+  'assign.start': '作业流程开始',
+  'assign.done': '作业结果',
+  'assign.failed': '作业失败',
+  'assign.finish': '作业流程结束',
 };
+
+const KIND_LABEL = { h5p: 'H5P', assignment: '作业' };
 
 function formatTime(iso) {
   if (!iso) return '';
@@ -116,9 +133,7 @@ async function loadCourses(force = false) {
     state.courses.find((course) => course.current)?.id ??
     state.courses[0]?.id ??
     null;
-  if (!state.courseId) {
-    state.courseId = preferred;
-  }
+  if (!state.courseId) state.courseId = preferred;
   if (!state.courses.some((course) => String(course.id) === String(state.courseId))) {
     state.courseId = preferred;
   }
@@ -156,6 +171,16 @@ function renderOverview() {
   const overview = state.overview;
   if (!overview) return;
   const summary = overview.summary ?? {};
+  const course = overview.course ?? state.courses.find((entry) => String(entry.id) === String(state.courseId));
+  if (els.courseTitle) els.courseTitle.textContent = course?.title ?? `课程 ${state.courseId}`;
+  if (els.courseSubtitle) {
+    els.courseSubtitle.textContent = [
+      `课程 ID ${course?.id ?? state.courseId}`,
+      overview.semester ? `数据目录 ${overview.semester}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
   els.statTotal.textContent = summary.total ?? 0;
   els.statCompleted.textContent = summary.completed ?? 0;
   els.statPending.textContent = summary.pending ?? 0;
@@ -181,7 +206,11 @@ function renderOverview() {
   for (const section of overview.sections ?? []) {
     if (!section.tasks?.length) continue;
     const block = el('div', 'section-block');
-    const head = el('div', 'section-title', `${section.number ? `${section.number}. ` : ''}${section.title} · ${section.tasks.length} 项`);
+    const head = el('div', 'section-title');
+    head.appendChild(
+      el('span', '', `${section.number ? `${section.number}. ` : ''}${section.title}`),
+    );
+    head.appendChild(el('span', 'muted', `${section.tasks.length} 项`));
     block.appendChild(head);
     for (const task of section.tasks) block.appendChild(renderTask(task));
     els.taskList.appendChild(block);
@@ -189,7 +218,9 @@ function renderOverview() {
 }
 
 function renderTask(task) {
-  const row = el('div', 'task');
+  const row = el('div', `task task-${task.status}`);
+  const top = el('div', 'task-top');
+
   const main = el('div', 'task-main');
   const title = el('div', 'task-title');
   if (task.href) {
@@ -220,29 +251,72 @@ function renderTask(task) {
   if (task.cmid) metaParts.push(`#${task.cmid}`);
   main.appendChild(el('div', 'task-meta', metaParts.join(' · ')));
   if (task.note) main.appendChild(el('div', 'task-note', task.note));
-  row.appendChild(main);
+
+  const progressRow = el('div', 'task-progress');
+  const progress = document.createElement('progress');
+  progress.max = 100;
+  progress.value = Number(task.progressPercent ?? 0);
+  progress.setAttribute('aria-label', `${task.title} 进度 ${task.progressPercent ?? 0}%`);
+  progressRow.appendChild(progress);
+  progressRow.appendChild(
+    el('span', 'progress-text', `${task.progressPercent ?? 0}% · ${task.progressLabel ?? ''}`),
+  );
+  main.appendChild(progressRow);
+  top.appendChild(main);
 
   const badges = el('div', 'badges');
   badges.appendChild(el('span', 'badge kind', KIND_LABEL[task.kind] ?? task.kind));
   badges.appendChild(el('span', `badge ${task.status}`, STATUS_LABEL[task.status] ?? task.status));
-  row.appendChild(badges);
+  top.appendChild(badges);
+  row.appendChild(top);
   return row;
+}
+
+function eventMatchesFilter(event) {
+  if (state.eventFilter === 'all') return true;
+  const type = event.type ?? '';
+  if (state.eventFilter === 'job') return type.startsWith('job.');
+  if (state.eventFilter === 'model') return type.startsWith('model.');
+  return !type.startsWith('job.') && !type.startsWith('model.');
+}
+
+function eventDetail(event) {
+  const data = event.data ?? {};
+  if (!data || typeof data !== 'object') return '';
+  const entries = Object.entries(data).filter(
+    ([, value]) => value !== undefined && value !== null && value !== '',
+  );
+  if (entries.length === 0) return '';
+  return entries
+    .map(([key, value]) => `${key}=${typeof value === 'object' ? JSON.stringify(value) : value}`)
+    .join(' · ');
 }
 
 function renderEvents() {
   els.activityList.innerHTML = '';
-  els.eventCount.textContent = `${state.events.length} 条`;
-  if (state.events.length === 0) {
-    els.activityList.appendChild(el('div', 'empty', '等待脚本/模型活动…点击上方操作或运行命令时会实时出现。'));
+  const filtered = state.events.filter(eventMatchesFilter);
+  els.eventCount.textContent =
+    state.eventFilter === 'all'
+      ? `${state.events.length} 条`
+      : `${filtered.length}/${state.events.length} 条`;
+  if (filtered.length === 0) {
+    els.activityList.appendChild(
+      el('div', 'empty', '等待脚本/模型活动…点击上方操作或运行命令时会实时出现。'),
+    );
     return;
   }
-  for (const event of state.events) {
+  for (const event of filtered) {
     const item = el('div', `event ${event.type ?? ''} ${event.type === 'failed' ? 'failed' : ''}`);
     const head = el('div', 'event-head');
-    head.appendChild(el('span', 'event-source', `${event.source ?? 'app'} · ${event.type ?? ''}`));
+    head.appendChild(el('span', 'event-source', event.source ?? 'app'));
+    head.appendChild(
+      el('span', '', EVENT_TYPE_LABEL[event.type] ?? event.type ?? 'event'),
+    );
     head.appendChild(el('span', '', formatTime(event.ts)));
     item.appendChild(head);
     item.appendChild(el('div', 'event-msg', event.message ?? ''));
+    const detail = eventDetail(event);
+    if (detail && event.type !== 'job.output') item.appendChild(el('div', 'event-data', detail));
     els.activityList.appendChild(item);
   }
 }
@@ -333,9 +407,10 @@ function openConfirmModal(action) {
   const course = state.courses.find((entry) => String(entry.id) === String(state.courseId));
   const summary = state.overview?.summary ?? {};
   const base = `${course?.title ?? state.courseId}（课程 ${state.courseId}）`;
-  els.modalDetail.textContent = action === 'assign-submit'
-    ? `${base}：将提交所有未提交的作业（遇到 submission statement 会按你的确认勾选）。当前统计：${summary.total ?? 0} 项任务。`
-    : `${base}：将提交所有未完成/待提交的 H5P 活动。当前统计：已完成 ${summary.completed ?? 0}，待完成 ${summary.pending ?? 0}。建议先运行 dry-run。`;
+  els.modalDetail.textContent =
+    action === 'assign-submit'
+      ? `${base}：将提交所有未提交的作业（遇到 submission statement 会按你的确认勾选）。当前统计：${summary.total ?? 0} 项任务。`
+      : `${base}：将提交所有未完成/待提交的 H5P 活动。当前统计：已完成 ${summary.completed ?? 0}，待完成 ${summary.pending ?? 0}。建议先运行 dry-run。`;
   updateModalOk();
   els.modal.classList.remove('hidden');
 }
@@ -376,6 +451,14 @@ els.actionButtons.forEach((button) => {
       return;
     }
     await startAction(action);
+  });
+});
+
+els.filterChips.forEach((chip) => {
+  chip.addEventListener('click', () => {
+    state.eventFilter = chip.dataset.filter;
+    for (const other of els.filterChips) other.classList.toggle('active', other === chip);
+    renderEvents();
   });
 });
 

@@ -74,8 +74,22 @@ export function summarizeActivityTask({ activity, questions = [], answers = [], 
   const grade = gradebookItem && !isEmptyGrade(gradebookItem.grade) ? gradebookItem.grade : '';
   let status = activityStatus(result, manifest);
   if (status === 'pending' && grade) status = 'completed';
+  const progressPercent =
+    status === 'completed'
+      ? 100
+      : activityQuestions.length > 0
+        ? Math.round((answered / activityQuestions.length) * 100)
+        : 0;
+  const progressLabel =
+    activityQuestions.length > 0
+      ? `已作答 ${answered}/${activityQuestions.length}`
+      : status === 'completed'
+        ? '已完成'
+        : '无题目';
 
   return {
+    progressPercent,
+    progressLabel,
     id: `h5p:${activity.id}`,
     kind: 'h5p',
     activityId: String(activity.id),
@@ -115,6 +129,24 @@ export function buildAssignmentTasks({ gradebookItems = [], resultsByCmid = {}, 
       } else if (hasGrade) {
         status = 'graded';
       }
+      const progressPercent =
+        status === 'graded' || status === 'submitted' || status === 'completed'
+          ? 100
+          : status === 'dry-run'
+            ? 60
+            : 0;
+      const progressLabel =
+        status === 'graded'
+          ? '已批改'
+          : status === 'submitted'
+            ? '已提交待批改'
+            : status === 'dry-run'
+              ? '已预览，待提交'
+              : status === 'failed'
+                ? '失败'
+                : hasContent
+                  ? '已准备内容'
+                  : '缺少作答内容';
       return {
         id: `assign:${cmid}`,
         kind: 'assignment',
@@ -124,6 +156,8 @@ export function buildAssignmentTasks({ gradebookItems = [], resultsByCmid = {}, 
         status,
         grade: item.grade ?? '',
         hasContent,
+        progressPercent,
+        progressLabel,
         lastRun: result?.at ?? null,
         note: result?.reason ?? (hasContent ? '' : '缺少 data/assignments/answers.json 内容'),
       };
