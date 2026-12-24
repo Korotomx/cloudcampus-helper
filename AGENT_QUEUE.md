@@ -11,7 +11,22 @@
 - 不碰 `profile/`、`data/`、`runs/`、`.env`、密钥；不 `git push`。
 - 必须 `npm test` 全绿；用 `node --test --experimental-test-coverage test` 检查覆盖率变化。
 - 完成后：`git add` 只加本次改动并 `git commit`；把对应任务勾成 `[x]`，在任务下追加一行 `Done:`（改了什么、决策、测试输出、文件列表）。
+- **每批任务末尾必须保留一个 `[QA] [HITL]` issue**，`blocked by` 本批全部实现任务；AFK 代理不得领取。改动落在浏览器驱动（`h5pDriver.js`、`assignDriver.js`）、选择器、CLI 行为或报告输出时，QA issue 必须写清命令和观察点。
 - 没有可做的 AFK 任务时，输出 `<promise>NO MORE TASKS</promise>`。
+
+## QA issue 模板
+
+```md
+### Q-xxx [QA] [HITL] <批次名> 真机回归
+
+- blocked by: Q-a, Q-b, ...
+- [ ] `npm test` 全绿并贴出输出
+- [ ] `npm run smoke`（站点结构没坏）
+- [ ] `npm run run -- --section <N>` dry-run，看 `before.png` / `after.png`
+- [ ] `npm run assign -- --verify`（提交状态未变）
+- [ ] 报告字段、未提交/完成数量正常；diff 里没有密钥/登录态/profile/data/runs
+- 结果：<人跑完填写；失败项转新 issue>
+```
 
 ## 队列
 
@@ -54,3 +69,14 @@
 
 - 背景：README 明确「token 用量目前未逐条记录，报告里以调用来源计数代替」。
 - 需要人决定：是否值得在 `answers.json` / 报告里加 usage 字段、DeepSeek/Gemini 响应格式与展示方式；代理不得自行领这条。
+
+### Q-007 [QA] [HITL] PR #1 合并后的真机回归
+
+- 对应改动：`8c2ddf2`（answer cache、config 校验、review cache 复用）
+- blocked by: 无（代码已合入 main）
+- [ ] `npm test` 全绿并贴出输出
+- [ ] `npm run smoke`（站点结构没坏）
+- [ ] `npm run run -- --section <N>` dry-run，看 `before.png` / `after.png`
+- [ ] `npm run assign -- --verify`（提交状态未变）
+- [ ] 报告字段正常；diff 里没有密钥/登录态/profile/data/runs
+- 结果：待人工执行（本次队列自动化只覆盖纯逻辑单测，浏览器/提交路径未跑）
