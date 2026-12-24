@@ -192,7 +192,7 @@ npm run assign:submit         # 正式提交（默认要求显式接受提交声
 - 选择器集中在 `src/h5pDriver.js`；站点、课程、学期、间隔在 `config.json`。
 - 同一方案最多试 2 次；两次不过就停下来看日志，不连续换方案。
 - 模块依赖方向见 `docs/ARCHITECTURE.md`；`test/architecture.test.js` 会在 `npm test` 里检查边界。
-- 本地提交前跑 `npm test`（76 个测试）。
+- 本地提交前跑 `npm test`（78 个测试）。
 
 ## 安全与隐私
 

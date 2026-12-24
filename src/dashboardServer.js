@@ -68,10 +68,26 @@ async function loadLocalData(config) {
   };
 }
 
-function localCourse(config) {
+async function fetchLocalCourse(config) {
+  try {
+    const { browser, context, page } = await openBrowserSession({ ...config, headless: true });
+    try {
+      await page.goto(config.courseUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await page.waitForTimeout(400);
+      const title = (await page.title()).replace(/\s*\|\s*Cloudcampus\s*$/i, '').trim();
+      if (title && !/log ?in/i.test(title)) {
+        return { id: String(config.courseId), title, url: config.courseUrl, local: true };
+      }
+    } finally {
+      await context.close().catch(() => {});
+      await browser.close().catch(() => {});
+    }
+  } catch {
+    // Fall back to a plain label when the site cannot be reached.
+  }
   return {
     id: String(config.courseId),
-    title: `当前课程 ${config.courseId}`,
+    title: `课程 ${config.courseId}（本地）`,
     url: config.courseUrl,
     local: true,
   };
@@ -80,7 +96,12 @@ function localCourse(config) {
 export function createDashboardHandlers(config) {
   let coursesCache = null;
   let coursesCacheAt = 0;
-  let refreshCourses = false;
+  let localCourseCache = null;
+
+  async function getLocalCourse() {
+    if (!localCourseCache) localCourseCache = await fetchLocalCourse(config);
+    return localCourseCache;
+  }
 
   async function loadCourses(force = false) {
     if (!force && coursesCache && Date.now() - coursesCacheAt < 60000) return coursesCache;
@@ -100,17 +121,17 @@ export function createDashboardHandlers(config) {
     } catch (error) {
       const needsLogin = error instanceof SessionExpiredError;
       coursesCache = {
-        courses: [localCourse(config)],
+        courses: [await getLocalCourse()],
         source: 'local',
         needsLogin,
         error: needsLogin
-          ? '登录态已过期：先运行 `npm run login` 再刷新'
+          ? '登录态已过期：先运行 `npm run login` 再点刷新'
           : `读取 Moodle 课程列表失败：${error.message}`,
       };
       coursesCacheAt = Date.now();
       return coursesCache;
     }
-    coursesCache = { courses: [localCourse(config)], source: 'local', error: 'Moodle 未返回课程列表' };
+    coursesCache = { courses: [await getLocalCourse()], source: 'local', needsLogin: true, error: '登录态已过期：先运行 `npm run login` 再点刷新' };
     coursesCacheAt = Date.now();
     return coursesCache;
   }
@@ -123,7 +144,7 @@ export function createDashboardHandlers(config) {
 
   async function handleApiOverview(url, res) {
     const requested = url.searchParams.get('courseId') || String(config.courseId);
-    let course = localCourse(config);
+    let course = await getLocalCourse();
     if (coursesCache?.courses) {
       course = coursesCache.courses.find((entry) => String(entry.id) === String(requested)) ?? course;
     }

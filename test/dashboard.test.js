@@ -99,11 +99,42 @@ test('buildAssignmentTasks maps submission results and missing content', () => {
   });
 
   assert.equal(tasks.length, 2);
-  assert.equal(tasks[0].status, 'completed');
+  assert.equal(tasks[0].status, 'submitted');
   assert.equal(tasks[0].hasContent, true);
   assert.equal(tasks[1].status, 'failed');
   assert.equal(tasks[1].note, 'no internet');
   assert.equal(tasks[1].hasContent, false);
+});
+
+test('buildAssignmentTasks distinguishes graded from submitted-ungraded', () => {
+  const gradebookItems = [
+    { cmid: '1', name: 'Graded', mod: 'assign', href: 'https://x/mod/assign/view.php?id=1', grade: '85.00' },
+    { cmid: '2', name: 'Ungraded', mod: 'assign', href: 'https://x/mod/assign/view.php?id=2', grade: '-' },
+  ];
+  const tasks = buildAssignmentTasks({
+    gradebookItems,
+    resultsByCmid: {
+      1: { status: 'submitted' },
+      2: { status: 'submitted' },
+    },
+    assignmentAnswers: {},
+  });
+
+  assert.equal(tasks[0].status, 'graded');
+  assert.equal(tasks[1].status, 'submitted');
+});
+
+test('H5P activity uses gradebook grade when no local run exists', () => {
+  const task = summarizeActivityTask({
+    activity: { id: '663390', title: 'E-Learning' },
+    questions: [],
+    answers: [],
+    manifest: null,
+    gradebookItem: { cmid: '663390', mod: 'hvp', grade: '100.00' },
+  });
+
+  assert.equal(task.status, 'completed');
+  assert.equal(task.grade, '100.00');
 });
 
 test('buildCourseOverview groups sections and computes progress', () => {
@@ -140,6 +171,7 @@ test('buildCourseOverview groups sections and computes progress', () => {
   assert.deepEqual(overview.summary, {
     total: 3,
     completed: 2,
+    submitted: 1,
     failed: 0,
     pending: 1,
     dryRun: 0,

@@ -38,7 +38,7 @@ function activityStatus(result, manifest) {
   return 'pending';
 }
 
-export function summarizeActivityTask({ activity, questions = [], answers = [], manifest = null }) {
+export function summarizeActivityTask({ activity, questions = [], answers = [], manifest = null, gradebookItem = null }) {
   const answersById = new Map(answers.map((answer) => [answer.questionId, answer]));
   const activityQuestions = questions.filter(
     (question) => String(question.activityId) === String(activity.id),
@@ -58,7 +58,9 @@ export function summarizeActivityTask({ activity, questions = [], answers = [], 
   const result = (manifest?.results ?? []).find(
     (entry) => String(entry.activityId) === String(activity.id),
   );
-  const status = activityStatus(result, manifest);
+  const grade = gradebookItem && !isEmptyGrade(gradebookItem.grade) ? gradebookItem.grade : '';
+  let status = activityStatus(result, manifest);
+  if (status === 'pending' && grade) status = 'completed';
 
   return {
     id: `h5p:${activity.id}`,
@@ -73,6 +75,7 @@ export function summarizeActivityTask({ activity, questions = [], answers = [], 
     lowConfidence,
     divergent,
     status,
+    grade,
     score: scoreText(result),
     lastRun: manifest?.generatedAt ?? null,
     runMode: manifest?.mode ?? null,
@@ -87,15 +90,17 @@ export function buildAssignmentTasks({ gradebookItems = [], resultsByCmid = {}, 
       const cmid = String(item.cmid);
       const result = resultsByCmid[cmid] ?? null;
       const hasContent = Boolean(assignmentAnswers[cmid]);
+      const hasGrade = !isEmptyGrade(item.grade);
       let status = 'pending';
       if (result) {
-        if (result.status === 'submitted' || result.status === 'already-submitted') status = 'completed';
-        else if (result.status === 'failed') status = 'failed';
+        if (result.status === 'submitted' || result.status === 'already-submitted') {
+          status = hasGrade ? 'graded' : 'submitted';
+        } else if (result.status === 'failed') status = 'failed';
         else if (result.status === 'dry-run') status = 'dry-run';
         else if (result.status === 'needs-statement') status = 'pending';
         else if (result.status === 'no-content') status = 'pending';
-      } else if (!isEmptyGrade(item.grade)) {
-        status = 'completed';
+      } else if (hasGrade) {
+        status = 'graded';
       }
       return {
         id: `assign:${cmid}`,
@@ -116,10 +121,12 @@ export function summarizeTasks(tasks = []) {
   const counts = {};
   for (const task of tasks) counts[task.status] = (counts[task.status] ?? 0) + 1;
   const total = tasks.length;
-  const completed = counts.completed ?? 0;
+  const submitted = counts.submitted ?? 0;
+  const completed = (counts.completed ?? 0) + (counts.graded ?? 0) + submitted;
   return {
     total,
     completed,
+    submitted,
     failed: counts.failed ?? 0,
     pending: (counts.pending ?? 0) + (counts['dry-run'] ?? 0) + (counts.incomplete ?? 0),
     dryRun: counts['dry-run'] ?? 0,
@@ -136,6 +143,9 @@ export function buildCourseOverview({
   assignmentAnswers = {},
   updatedAt = new Date().toISOString(),
 }) {
+  const gradebookByCmid = new Map(
+    (assignment?.gradebookItems ?? []).map((item) => [String(item.cmid), item]),
+  );
   const sectionViews = sections.map((entry) => {
     const payload = entry.payload ?? {};
     const questions = payload.questions ?? [];
@@ -147,6 +157,7 @@ export function buildCourseOverview({
         questions,
         answers,
         manifest: entry.latestRun ?? null,
+        gradebookItem: gradebookByCmid.get(String(activity.id)) ?? null,
       }),
     );
     return {

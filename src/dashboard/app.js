@@ -16,6 +16,7 @@ const els = {
   statFailed: document.getElementById('stat-failed'),
   progressText: document.getElementById('progress-text'),
   progressBar: document.getElementById('progress-bar'),
+  pendingReview: document.getElementById('pending-review'),
   updatedAt: document.getElementById('updated-at'),
   taskList: document.getElementById('task-list'),
   taskCount: document.getElementById('task-count'),
@@ -25,6 +26,8 @@ const els = {
 
 const STATUS_LABEL = {
   completed: '已完成',
+  graded: '已批改',
+  submitted: '已提交 · 待批改',
   pending: '待完成',
   'dry-run': '待提交',
   incomplete: '未完成',
@@ -110,6 +113,7 @@ function renderOverview() {
   els.statFailed.textContent = summary.failed ?? 0;
   els.progressText.textContent = `${summary.progressPercent ?? 0}%`;
   els.progressBar.style.width = `${summary.progressPercent ?? 0}%`;
+  els.pendingReview.textContent = summary.submitted ? `其中已提交待批改 ${summary.submitted} 项` : '';
   els.updatedAt.textContent = overview.updatedAt ? `更新于 ${formatTime(overview.updatedAt)}` : '';
 
   if (overview.supported === false) {
@@ -152,12 +156,13 @@ function renderTask(task) {
   const metaParts = [];
   if (task.kind === 'h5p') {
     metaParts.push(`题目 ${task.answered}/${task.questions}`);
+    if (task.grade) metaParts.push(`成绩 ${task.grade}`);
     if (task.invalid) metaParts.push(`标红 ${task.invalid}`);
     if (task.divergent) metaParts.push(`分歧 ${task.divergent}`);
     if (task.lowConfidence) metaParts.push(`低置信 ${task.lowConfidence}`);
     if (task.score) metaParts.push(task.score);
   } else {
-    if (task.grade) metaParts.push(`成绩 ${task.grade}`);
+    if (task.grade && task.grade !== '-') metaParts.push(`成绩 ${task.grade}`);
     if (!task.hasContent) metaParts.push('缺少作答内容');
   }
   if (task.lastRun) metaParts.push(`最近运行 ${formatTime(task.lastRun)}${task.runMode ? ` (${task.runMode})` : ''}`);
