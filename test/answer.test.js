@@ -113,6 +113,81 @@ test('buildAnswers reuses a cached answer for an identical question', async () =
   assert.deepEqual(second.values, ['To give credit']);
 });
 
+test('buildAnswers does not cache an answer flagged as invalid', async () => {
+  const question = {
+    id: 'q9',
+    type: 'short-answer',
+    answerKey: false,
+    prompt: 'Pick one option',
+    options: [{ text: 'layer' }, { text: 'element' }],
+  };
+
+  let calls = 0;
+  const primaryModel = async () => {
+    calls += 1;
+    return { values: ['atom'], rationale: 'wrong', confidence: 0.6 };
+  };
+  const cache = new AnswerCache();
+
+  const [first] = await buildAnswers([question], { primaryModel, cache });
+  const [second] = await buildAnswers([question], { primaryModel, cache });
+
+  assert.equal(first.flagged, true);
+  assert.equal(second.flagged, true);
+  assert.equal(second.cached, undefined);
+  assert.equal(calls, 2);
+});
+
+test('buildAnswers does not cache an objective answer that stays invalid after the re-ask', async () => {
+  const question = {
+    id: 'q10',
+    type: 'blanks',
+    answerKey: false,
+    blanks: [{ answer: 'layer' }],
+    wordBank: ['layer'],
+  };
+
+  let calls = 0;
+  const primaryModel = async () => {
+    calls += 1;
+    return { values: ['atom'], rationale: 'wrong', confidence: 0.6 };
+  };
+  const cache = new AnswerCache();
+
+  const [first] = await buildAnswers([question], { primaryModel, cache });
+  const [second] = await buildAnswers([question], { primaryModel, cache });
+
+  assert.equal(first.flagged, true);
+  assert.equal(second.flagged, true);
+  assert.equal(second.cached, undefined);
+  assert.equal(calls, 4);
+});
+
+test('buildAnswers still caches a valid objective answer', async () => {
+  const question = {
+    id: 'q11',
+    type: 'blanks',
+    answerKey: false,
+    blanks: [{ answer: 'layer' }],
+    wordBank: ['layer'],
+  };
+
+  let calls = 0;
+  const primaryModel = async () => {
+    calls += 1;
+    return { values: ['layer'], rationale: 'from word bank', confidence: 0.9 };
+  };
+  const cache = new AnswerCache();
+
+  const [first] = await buildAnswers([question], { primaryModel, cache });
+  const [second] = await buildAnswers([question], { primaryModel, cache });
+
+  assert.equal(first.flagged, undefined);
+  assert.equal(second.cached, true);
+  assert.deepEqual(second.values, ['layer']);
+  assert.equal(calls, 1);
+});
+
 test('buildPrompt includes context, question, options, and word bank', () => {
   const prompt = buildPrompt(
     {

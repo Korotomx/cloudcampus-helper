@@ -231,7 +231,7 @@ export async function buildAnswers(
       answer.confidence = Math.min(answer.confidence ?? 0.5, 0.4);
     }
 
-    cache?.set(question, answer);
+    if (!answer.flagged) cache?.set(question, answer);
     answers.push(answer);
   }
 

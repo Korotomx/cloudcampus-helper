@@ -15,11 +15,12 @@
 
 ## 队列
 
-### Q-001 [critical bug] [AFK] 校验失败的答案不应写入 AnswerCache
+### Q-001 [critical bug] [AFK] [x] 校验失败的答案不应写入 AnswerCache
 
 - 证据：`src/answer.js:234` 无条件 `cache?.set(question, answer)`；`src/answer.js:214/223` 刚标记 `answer.flagged = true`（`invalid-answer`）的答案也会被缓存，下一轮 `buildAnswers` 直接复用错误答案，不再调用模型。
 - 要求：只缓存未 `flagged` 的答案；有效答案（含有效简答）的缓存行为不变。
 - 验收：`test/answer.test.js` 新增测试——模型连续两次给出非法答案时，第二轮不能命中缓存（调用次数为 2）；另加一个有效答案仍命中缓存的断言。`npm test` 全绿。
+- Done: 2026-12-24 — `src/answer.js` 改为 `if (!answer.flagged) cache?.set(question, answer)`，无效答案不写缓存，有效客观题与有效简答（只有 `flag` 不算 `flagged`）缓存行为不变；`test/answer.test.js` 新增 3 个用例：非法简答两轮调用次数 2、客观题重问后仍非法两轮调用次数 4、有效客观题二次命中缓存（调用次数 1）。`npm test` 55/55 全绿；覆盖率 answer.js 94.98% / all files 89.29%。文件：`src/answer.js`、`test/answer.test.js`、`AGENT_QUEUE.md`。
 
 ### Q-003 [dev infra] [AFK] resolveConfig 输入校验补强
 
