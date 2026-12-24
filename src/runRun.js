@@ -6,6 +6,7 @@ import { buildFillPlan, shouldSkipActivity } from './fillPlan.js';
 import { readCourseCompletion, readCourseCompletions, runActivity } from './h5pDriver.js';
 import { buildReportMarkdown, formatDuration, summarizeAnswers } from './report.js';
 import { findSectionDir, listSectionDirs } from './solveRun.js';
+import { emitActivity } from './activityLog.js';
 
 async function fileExists(filePath) {
   try {
@@ -101,6 +102,12 @@ export async function runSection(page, config, flags = {}) {
   for (const plan of selected) {
     const activity = activitiesById.get(plan.activityId);
     if (!activity?.href) {
+      emitActivity({
+        type: 'activity.skip',
+        source: 'run',
+        message: `跳过：${plan.activityTitle ?? plan.activityId}（缺少活动元数据）`,
+        data: { activityId: plan.activityId },
+      });
       results.push({
         activityId: plan.activityId,
         activityTitle: plan.activityTitle,
@@ -112,6 +119,12 @@ export async function runSection(page, config, flags = {}) {
 
     const before = completionByActivity[plan.activityId];
     if (shouldSkipActivity(before, Boolean(flags.force))) {
+      emitActivity({
+        type: 'activity.skip',
+        source: 'run',
+        message: `跳过：${activity.title}（已完成）`,
+        data: { activityId: plan.activityId, reason: 'already complete' },
+      });
       results.push({
         activityId: plan.activityId,
         activityTitle: activity.title,
@@ -126,6 +139,12 @@ export async function runSection(page, config, flags = {}) {
 
     const local = localSubmissions.get(plan.activityId);
     if (local && !flags.force) {
+      emitActivity({
+        type: 'activity.skip',
+        source: 'run',
+        message: `跳过：${activity.title}（本地已提交）`,
+        data: { activityId: plan.activityId, reason: 'already submitted locally' },
+      });
       results.push({
         activityId: plan.activityId,
         activityTitle: activity.title,
@@ -138,6 +157,13 @@ export async function runSection(page, config, flags = {}) {
       console.log(`[run] ${activity.title}: skipped (already submitted locally)`);
       continue;
     }
+
+    emitActivity({
+      type: 'activity.start',
+      source: 'run',
+      message: `开始：${activity.title}`,
+      data: { activityId: plan.activityId, section: sectionName, mode: flags.submit ? 'submit' : 'dry-run' },
+    });
 
     const screenshotDir = path.join(
       config.runsDir,
@@ -171,6 +197,12 @@ export async function runSection(page, config, flags = {}) {
     }
 
     if (!result) {
+      emitActivity({
+        type: 'activity.failed',
+        source: 'run',
+        message: `失败：${activity.title}（${lastError?.message ?? 'unknown error'}）`,
+        data: { activityId: plan.activityId, attempts: attemptsUsed },
+      });
       results.push({
         activityId: plan.activityId,
         activityTitle: activity.title,
@@ -181,6 +213,12 @@ export async function runSection(page, config, flags = {}) {
       console.log(`[run] ${activity.title}: failed after ${attemptsUsed} attempts: ${lastError?.message ?? 'unknown'}`);
     } else {
       const status = result.completion === false ? 'incomplete' : 'ok';
+      emitActivity({
+        type: 'activity.done',
+        source: 'run',
+        message: `完成：${activity.title}（${result.mode} · ${filledCount(result)} 项 · completion=${result.completion}）`,
+        data: { activityId: plan.activityId, status, attempts: attemptsUsed },
+      });
       results.push({
         ...result,
         status,
@@ -234,6 +272,12 @@ export async function runSection(page, config, flags = {}) {
       answerSummary,
     }),
   );
+  emitActivity({
+    type: 'section.done',
+    source: 'run',
+    message: `小节完成：${questionsPayload.section?.title ?? sectionName}（${results.length} 项 · ${mode}）`,
+    data: { section: sectionName, mode, results: results.length },
+  });
 
   return { dir, manifestPath, reportPath, results, answerSummary, elapsedMs };
 }

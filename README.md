@@ -77,8 +77,21 @@ npm run login
 | `npm run assign:submit` | 正式提交所有未提交作业 |
 | `npm run assign -- --verify` | 只检查每个作业的提交状态，不填写、不提交 |
 | `npm run assign -- --id 666033 --submit --accept-statement` | 只提交一个作业，并接受提交声明 |
+| `npm run dashboard` | 启动本地只读观察台：课程选择、任务清单、完成进度、实时动态（默认 `http://127.0.0.1:4173`，`--port` 可改） |
 
 通用参数：`--headless`、`--force`（重做已完成/已提交）、`--activity <id>`、`--id <cmid[,cmid]>`、`--include-empty`、`--accept-statement`。
+
+## 观察台（只读）
+
+```bash
+npm run dashboard            # http://127.0.0.1:4173
+npm run dashboard -- --port 5000
+```
+
+- 课程下拉：登录态有效时从 Moodle 读取已选课程；登录过期会回退到本地当前课程并提示先 `npm run login`。
+- 任务清单与进度：读取 `data/<semester>/` 与 `<runsDir>/<semester>/`（H5P 活动 + `mod/assign` 作业），每 5 秒刷新；只读，不触发提交。
+- 实时动态：读取 `<runsDir>/<semester>/activity.jsonl`，在 `solve` / `run` / `assign` 运行时实时显示脚本与模型（DeepSeek / Gemini）正在做的事。
+- 其他课程本地尚无数据时会显示提示；先在终端对该课程运行 extract / solve / run。
 
 ## 推荐流程
 
@@ -179,7 +192,7 @@ npm run assign:submit         # 正式提交（默认要求显式接受提交声
 - 选择器集中在 `src/h5pDriver.js`；站点、课程、学期、间隔在 `config.json`。
 - 同一方案最多试 2 次；两次不过就停下来看日志，不连续换方案。
 - 模块依赖方向见 `docs/ARCHITECTURE.md`；`test/architecture.test.js` 会在 `npm test` 里检查边界。
-- 本地提交前跑 `npm test`（69 个测试）。
+- 本地提交前跑 `npm test`（76 个测试）。
 
 ## 安全与隐私
 

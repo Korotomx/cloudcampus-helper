@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cloudcampus Helper · 观察台</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="pulse"></span>
+        <span>Cloudcampus Helper</span>
+        <span class="sub">观察台</span>
+      </div>
+      <div class="controls">
+        <label class="select-label">课程
+          <select id="course-select" aria-label="选择课程"></select>
+        </label>
+        <button id="refresh" type="button">刷新</button>
+        <span id="live-status" class="live">连接中…</span>
+      </div>
+    </header>
+
+    <div id="course-note" class="note hidden"></div>
+
+    <section class="stats" aria-label="进度概览">
+      <div class="stat"><strong id="stat-total">0</strong><small>任务总数</small></div>
+      <div class="stat good"><strong id="stat-completed">0</strong><small>已完成</small></div>
+      <div class="stat warn"><strong id="stat-pending">0</strong><small>待完成</small></div>
+      <div class="stat bad"><strong id="stat-failed">0</strong><small>失败</small></div>
+      <div class="progress-card">
+        <div class="progress-label"><span>完成进度</span><span id="progress-text">0%</span></div>
+        <div class="bar"><div id="progress-bar" class="fill"></div></div>
+        <div id="updated-at" class="updated"></div>
+      </div>
+    </section>
+
+    <main class="layout">
+      <section class="panel tasks-panel">
+        <div class="panel-head"><span>任务清单</span><span id="task-count" class="muted"></span></div>
+        <div id="task-list" class="task-list"></div>
+      </section>
+      <aside class="panel activity-panel">
+        <div class="panel-head"><span>实时动态</span><span id="event-count" class="muted"></span></div>
+        <div id="activity-list" class="activity-list" aria-live="polite"></div>
+      </aside>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -9,11 +9,13 @@ const files = fs.readdirSync(srcDir).filter((file) => file.endsWith('.js'));
 
 const DOMAIN = new Set([
   'activity.js',
+  'activityLog.js',
   'answer.js',
   'assign.js',
   'assignFiles.js',
   'choice.js',
   'config.js',
+  'dashboardModel.js',
   'deepseek.js',
   'errors.js',
   'extract.js',
@@ -29,12 +31,14 @@ const DRIVERS = new Set([
   'assignDriver.js',
   'browser.js',
   'capture.js',
+  'courseDiscovery.js',
   'gradebook.js',
   'h5pDriver.js',
 ]);
 
 const ORCHESTRATION = new Set([
   'assignRun.js',
+  'dashboardServer.js',
   'extractRun.js',
   'probe.js',
   'runRun.js',
@@ -62,6 +66,13 @@ function assertNoImports(sourceFiles, forbidden, label) {
     }
   }
 }
+
+test('every src module belongs to a declared layer', () => {
+  const classified = new Set([...DOMAIN, ...DRIVERS, ...ORCHESTRATION, 'cli.js']);
+  for (const file of files) {
+    assert.ok(classified.has(file), `${file} is not assigned to DOMAIN, DRIVERS, ORCHESTRATION, or cli.js`);
+  }
+});
 
 test('domain modules do not depend on browser, drivers, or orchestration', () => {
   assertNoImports(
