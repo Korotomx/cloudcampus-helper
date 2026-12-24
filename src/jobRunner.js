@@ -92,14 +92,14 @@ export function createJobManager(config, { spawnProcess } = {}) {
     job.child = child;
 
     const recordLine = (raw) => {
-      const line = String(raw ?? '').trimEnd();
+      const line = String(raw ?? '').trimEnd().slice(0, 2000);
       if (!line) return;
       job.output.push(line);
       if (job.output.length > 300) job.output.shift();
       emitActivity({
         type: 'job.output',
         source: 'dashboard',
-        message: line.slice(0, 300),
+        message: line.slice(0, 400),
         data: { id: job.id, action: job.action },
       });
     };

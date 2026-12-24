@@ -50,10 +50,12 @@ const STATUS_LABEL = {
   graded: '已批改',
   submitted: '已提交 · 待批改',
   pending: '待完成',
-  'dry-run': '待提交',
+  'dry-run': '已预览 · 待提交',
   incomplete: '未完成',
   failed: '失败',
 };
+
+const RUN_MODE_LABEL = { 'dry-run': '预览', submit: '提交' };
 
 const JOB_STATUS_LABEL = {
   running: '运行中…',
@@ -174,12 +176,7 @@ function renderOverview() {
   const course = overview.course ?? state.courses.find((entry) => String(entry.id) === String(state.courseId));
   if (els.courseTitle) els.courseTitle.textContent = course?.title ?? `课程 ${state.courseId}`;
   if (els.courseSubtitle) {
-    els.courseSubtitle.textContent = [
-      `课程 ID ${course?.id ?? state.courseId}`,
-      overview.semester ? `数据目录 ${overview.semester}` : '',
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    els.courseSubtitle.textContent = `课程 ID ${course?.id ?? state.courseId}`;
   }
   els.statTotal.textContent = summary.total ?? 0;
   els.statCompleted.textContent = summary.completed ?? 0;
@@ -198,7 +195,7 @@ function renderOverview() {
     const emptyText =
       overview.supported === false
         ? overview.message || '该课程还没有本地数据'
-        : '这门课没有 H5P 题目；如果有作业（mod/assign），点上方「检查状态」读取成绩册。';
+        : '这门课没有 H5P 题目；如果有作业，点上方「检查状态」查看。';
     els.taskList.appendChild(el('div', 'empty', emptyText));
     return;
   }
@@ -246,7 +243,7 @@ function renderTask(task) {
     if (task.grade && task.grade !== '-') metaParts.push(`成绩 ${task.grade}`);
     if (!task.hasContent) metaParts.push('缺少作答内容');
   }
-  if (task.lastRun) metaParts.push(`最近运行 ${formatTime(task.lastRun)}${task.runMode ? ` (${task.runMode})` : ''}`);
+  if (task.lastRun) metaParts.push(`最近运行 ${formatTime(task.lastRun)}${task.runMode ? `（${RUN_MODE_LABEL[task.runMode] ?? task.runMode}）` : ''}`);
   if (task.activityId) metaParts.push(`#${task.activityId}`);
   if (task.cmid) metaParts.push(`#${task.cmid}`);
   main.appendChild(el('div', 'task-meta', metaParts.join(' · ')));
@@ -409,8 +406,8 @@ function openConfirmModal(action) {
   const base = `${course?.title ?? state.courseId}（课程 ${state.courseId}）`;
   els.modalDetail.textContent =
     action === 'assign-submit'
-      ? `${base}：将提交所有未提交的作业（遇到 submission statement 会按你的确认勾选）。当前统计：${summary.total ?? 0} 项任务。`
-      : `${base}：将提交所有未完成/待提交的 H5P 活动。当前统计：已完成 ${summary.completed ?? 0}，待完成 ${summary.pending ?? 0}。建议先运行 dry-run。`;
+      ? `${base}：将提交所有未提交的作业；提交前需要接受提交声明。当前统计：${summary.total ?? 0} 项任务。`
+      : `${base}：将提交所有未完成/待提交的 H5P 活动。当前统计：已完成 ${summary.completed ?? 0}，待完成 ${summary.pending ?? 0}。建议先预览确认。`;
   updateModalOk();
   els.modal.classList.remove('hidden');
 }

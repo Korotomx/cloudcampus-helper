@@ -224,7 +224,7 @@ export function buildCourseOverview({
     : [];
 
   if (assignmentTasks.length > 0) {
-    sectionViews.push({ slug: 'assignments', title: '作业（mod/assign）', number: null, tasks: assignmentTasks });
+    sectionViews.push({ slug: 'assignments', title: '作业', number: null, tasks: assignmentTasks });
   }
 
   const tasks = sectionViews.flatMap((section) => section.tasks);

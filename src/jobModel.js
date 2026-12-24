@@ -20,7 +20,7 @@ export const JOB_ACTIONS = {
   'run-dry': {
     command: ['run', '--all', '--only-incomplete'],
     headless: true,
-    label: '预览填写（dry-run，不提交）',
+    label: '预览填写（不提交）',
     dangerous: false,
   },
   'run-submit': {
@@ -38,7 +38,7 @@ export const JOB_ACTIONS = {
   'assign-dry': {
     command: ['assign'],
     headless: true,
-    label: '作业预览（dry-run，不提交）',
+    label: '作业预览（不提交）',
     dangerous: false,
   },
   'assign-submit': {

@@ -62,39 +62,39 @@
       <div class="panel-head">
         <div>
           <div class="panel-title">操作引导</div>
-          <div class="panel-desc">按顺序完成课程流程；点击后由后台任务执行现有 CLI，实时日志见右侧</div>
+          <div class="panel-desc">按步骤完成流程；进度和结果会实时显示在右侧。</div>
         </div>
         <span id="job-state" class="job-state-pill">未运行任务</span>
       </div>
       <div class="steps">
         <div class="step-card">
           <div class="step-head"><span class="step-num">1</span><span class="step-title">登录 Moodle</span></div>
-          <p class="step-desc">打开浏览器完成 Okta + MFA；保存登录态后其他步骤才可用。</p>
+          <p class="step-desc">打开浏览器完成登录，之后的操作会自动复用这次会话。</p>
           <button type="button" data-action="login">登录 / 刷新会话</button>
         </div>
         <div class="step-card">
           <div class="step-head"><span class="step-num">2</span><span class="step-title">抓取课程</span></div>
-          <p class="step-desc">extract --all：抓取 H5P 活动与题目写入本地 data/；作业不经过这一步。</p>
+          <p class="step-desc">读取当前课程的 H5P 活动与题目。</p>
           <button type="button" data-action="extract">抓取 H5P 内容</button>
         </div>
         <div class="step-card">
           <div class="step-head"><span class="step-num">3</span><span class="step-title">生成答案</span></div>
-          <p class="step-desc">solve --all：答案键优先；无答案键才调用主模型并交给独立审查。</p>
+          <p class="step-desc">为题目生成答案并核对（有答案键时直接使用）。</p>
           <button type="button" data-action="solve">生成答案</button>
         </div>
         <div class="step-card">
           <div class="step-head"><span class="step-num">4</span><span class="step-title">预览填写</span></div>
-          <p class="step-desc">run dry-run：真实打开 H5P 填写并截图，不提交；确认截图后再进入下一步。</p>
+          <p class="step-desc">在真实页面中填写并截图，不提交；先确认效果。</p>
           <button type="button" data-action="run-dry">预览（不提交）</button>
         </div>
         <div class="step-card danger-card">
           <div class="step-head"><span class="step-num">5</span><span class="step-title">提交 H5P</span></div>
-          <p class="step-desc">run --submit：正式提交当前课程未完成活动；会弹出确认框并需勾选确认。</p>
+          <p class="step-desc">确认无误后正式提交当前课程未完成的 H5P 活动。</p>
           <button type="button" class="danger" data-action="run-submit">提交 H5P</button>
         </div>
         <div class="step-card assign-card">
-          <div class="step-head"><span class="step-num">6</span><span class="step-title">作业（mod/assign）</span></div>
-          <p class="step-desc">先检查提交状态（读成绩册）→ dry-run 预览 → 有把握后再提交。</p>
+          <div class="step-head"><span class="step-num">6</span><span class="step-title">作业</span></div>
+          <p class="step-desc">检查提交状态、预览后再提交。</p>
           <div class="step-buttons">
             <button type="button" data-action="assign-verify">检查状态</button>
             <button type="button" data-action="assign-dry">预览</button>
@@ -117,7 +117,6 @@
         <div class="panel-head">
           <div>
             <div class="panel-title">任务清单 <span id="task-count" class="muted"></span></div>
-            <div class="panel-desc">H5P 活动与作业分开统计；每条任务都有独立进度。点击标题可在 Moodle 打开。</div>
           </div>
           <div class="legend">
             <span class="legend-item"><i class="dot completed"></i>已完成</span>
@@ -132,7 +131,6 @@
         <div class="panel-head">
           <div>
             <div class="panel-title">实时动态 <span id="event-count" class="muted"></span></div>
-            <div class="panel-desc">脚本输出、模型调用与任务结果实时滚动</div>
           </div>
         </div>
         <div class="activity-filters" role="group" aria-label="动态筛选">

@@ -115,7 +115,14 @@ async function readJsonBody(req) {
     chunks.push(chunk);
   }
   const text = Buffer.concat(chunks).toString('utf8').trim();
-  return text ? JSON.parse(text) : {};
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    const error = new Error('请求体不是合法 JSON');
+    error.statusCode = 400;
+    throw error;
+  }
 }
 
 export function createDashboardHandlers(config) {
