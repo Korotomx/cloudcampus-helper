@@ -177,7 +177,7 @@ npm run assign:submit         # 正式提交（默认要求显式接受提交声
 - 站点改版后先跑 `npm run smoke`，看 probe 产物和选择器是否仍匹配。
 - 选择器集中在 `src/h5pDriver.js`；站点、课程、学期、间隔在 `config.json`。
 - 同一方案最多试 2 次；两次不过就停下来看日志，不连续换方案。
-- 本地提交前跑 `npm test`（42 个测试）。
+- 本地提交前跑 `npm test`（61 个测试）。
 
 ## 安全与隐私
 

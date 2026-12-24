@@ -36,11 +36,12 @@
 - 验收：`test/review.test.js` 新增：带 `review` 的缓存答案 `reviewerCalls === 0`；无 `review` 的缓存答案 `reviewerCalls === 1`；`npm test` 全绿。
 - Done: 2026-12-24 — `src/review.js` 在跳过 answer-key/简答之后新增 `if (answer.cached && answer.review)` 分支直接返回原答案（保留已有 review，不调用 reviewer/primaryModel）；未缓存答案路径不变。`test/review.test.js` 新增 2 个用例：带 review 的缓存答案 reviewerCalls 0 且 review 原样复用；无 review 的缓存答案 reviewerCalls 1 并补写 agreed 结论。`npm test` 61/61 全绿；覆盖率 review.js 89.54% / all files 89.69%。文件：`src/review.js`、`test/review.test.js`、`AGENT_QUEUE.md`。
 
-### Q-004 [polish] [AFK] README 测试数量与现状一致
+### Q-004 [polish] [AFK] [x] README 测试数量与现状一致
 
 - 证据：`README.md:180` 写「42 个测试」，当前 `npm test` 实际 52 个。
 - 要求：改为与 `npm test` 输出一致的数量；不要动其它测试/功能段落。
 - 验收：`npm test` 全绿；`grep -n "个测试" README.md` 数字等于测试数。
+- Done: 2026-12-24 — `README.md:180` 改为「61 个测试」，与当前 `npm test` 实际输出（tests 61 / pass 61 / fail 0）一致，未改其它段落。`grep -n "个测试" README.md` 显示 61；`npm test` 61/61 全绿。文件：`README.md`、`AGENT_QUEUE.md`。
 
 ### Q-005 [tracer bullet] [HITL] 是否为模型调用记录 token usage
 
